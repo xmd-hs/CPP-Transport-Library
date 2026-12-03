@@ -12,7 +12,8 @@ int main()
 {
     auto small = makePoolUnique<int>(17);
     auto aligned = makePoolUnique<Aligned>();
-    PoolUniquePtr<Base> polymorphic(makePoolUnique<Derived>().release());
+    auto derived = makePoolUnique<Derived>();
+    PoolUniquePtr<Base> polymorphic(derived.release(), derived.get_deleter());
     bool threw = false;
     try { auto unused = makePoolUnique<Throws>(); }
     catch (const std::runtime_error &) { threw = true; }

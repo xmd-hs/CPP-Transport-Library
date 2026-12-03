@@ -1,0 +1,35 @@
+{
+  "label": "bounded-reactor",
+  "mode": "upload",
+  "clients": 128,
+  "size_mib": 8,
+  "waves": 3,
+  "sha256": "PASS",
+  "stat_failures": 0,
+  "stat_samples": 363,
+  "stat_p50_ms": 3.497761999994964,
+  "stat_p95_ms": 10.206894000020839,
+  "stat_p99_ms": 21.60414499996932,
+  "records": [
+    {
+      "wave": 0,
+      "seconds": 0.8586661760000425,
+      "mib_per_second": 1192.5472653064528,
+      "max_client_seconds": 0.7963709459999677
+    },
+    {
+      "wave": 1,
+      "seconds": 0.7085964629999921,
+      "mib_per_second": 1445.1102333543702,
+      "max_client_seconds": 0.6330074549999836
+    },
+    {
+      "wave": 2,
+      "seconds": 0.6458766110000056,
+      "mib_per_second": 1585.4421456979978,
+      "max_client_seconds": 0.594832915999973
+    }
+  ],
+  "disk_capacity_rejections": 10716,
+  "conditions": "local tmpfs, plaintext, SYNC, process startup included; no production capacity claim"
+}

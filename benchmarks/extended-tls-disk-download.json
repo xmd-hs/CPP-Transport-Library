@@ -1,0 +1,159 @@
+{
+  "label": "bounded-reactor",
+  "mode": "download",
+  "clients": 32,
+  "size_mib": 8,
+  "waves": 20,
+  "sha256": "PASS",
+  "stat_failures": 0,
+  "stat_samples": 69,
+  "stat_p50_ms": 20.969299000000774,
+  "stat_p95_ms": 57.29875899999115,
+  "stat_p99_ms": 87.60602499995684,
+  "records": [
+    {
+      "wave": 0,
+      "seconds": 0.18830250600001364,
+      "mib_per_second": 1359.5145674799542,
+      "max_client_seconds": 0.11569611499999155
+    },
+    {
+      "wave": 1,
+      "seconds": 0.19884298000005174,
+      "mib_per_second": 1287.4480155142182,
+      "max_client_seconds": 0.12616987300003757
+    },
+    {
+      "wave": 2,
+      "seconds": 0.22469385699997702,
+      "mib_per_second": 1139.3279879477354,
+      "max_client_seconds": 0.15473708600001146
+    },
+    {
+      "wave": 3,
+      "seconds": 0.1814538869999751,
+      "mib_per_second": 1410.8267628349847,
+      "max_client_seconds": 0.11515369400001418
+    },
+    {
+      "wave": 4,
+      "seconds": 0.1403807529999881,
+      "mib_per_second": 1823.6118166428537,
+      "max_client_seconds": 0.09912219200003847
+    },
+    {
+      "wave": 5,
+      "seconds": 0.11768153200000597,
+      "mib_per_second": 2175.362570908637,
+      "max_client_seconds": 0.08095089400001143
+    },
+    {
+      "wave": 6,
+      "seconds": 0.1121707749999814,
+      "mib_per_second": 2282.2343877007397,
+      "max_client_seconds": 0.07630080599994926
+    },
+    {
+      "wave": 7,
+      "seconds": 0.10841108399995392,
+      "mib_per_second": 2361.38216273263,
+      "max_client_seconds": 0.07051761000002443
+    },
+    {
+      "wave": 8,
+      "seconds": 0.10429324399996176,
+      "mib_per_second": 2454.6172904554955,
+      "max_client_seconds": 0.06581237400001783
+    },
+    {
+      "wave": 9,
+      "seconds": 0.10589969599999449,
+      "mib_per_second": 2417.3818213794807,
+      "max_client_seconds": 0.07303564799997275
+    },
+    {
+      "wave": 10,
+      "seconds": 0.10350523900001463,
+      "mib_per_second": 2473.304757066102,
+      "max_client_seconds": 0.06901972600002182
+    },
+    {
+      "wave": 11,
+      "seconds": 0.12828884399999652,
+      "mib_per_second": 1995.4969740003812,
+      "max_client_seconds": 0.08161776100001816
+    },
+    {
+      "wave": 12,
+      "seconds": 0.10781276100004789,
+      "mib_per_second": 2374.4870052988094,
+      "max_client_seconds": 0.06122036900001149
+    },
+    {
+      "wave": 13,
+      "seconds": 0.10699452599999404,
+      "mib_per_second": 2392.6457695603444,
+      "max_client_seconds": 0.06696110000001454
+    },
+    {
+      "wave": 14,
+      "seconds": 0.10127413399999341,
+      "mib_per_second": 2527.7925358514212,
+      "max_client_seconds": 0.062445808000006764
+    },
+    {
+      "wave": 15,
+      "seconds": 0.11413045099999408,
+      "mib_per_second": 2243.047300321395,
+      "max_client_seconds": 0.06672046599999248
+    },
+    {
+      "wave": 16,
+      "seconds": 0.11958667200002537,
+      "mib_per_second": 2140.7067837789286,
+      "max_client_seconds": 0.06822071099998084
+    },
+    {
+      "wave": 17,
+      "seconds": 0.11309110600001304,
+      "mib_per_second": 2263.661653463452,
+      "max_client_seconds": 0.06146101899997802
+    },
+    {
+      "wave": 18,
+      "seconds": 0.10805706100001089,
+      "mib_per_second": 2369.1186640729957,
+      "max_client_seconds": 0.06862265499995601
+    },
+    {
+      "wave": 19,
+      "seconds": 0.10391686799999889,
+      "mib_per_second": 2463.507656909009,
+      "max_client_seconds": 0.07116478499995083
+    }
+  ],
+  "disk_capacity_rejections": 0,
+  "tls": true,
+  "work_dir": "/tmp",
+  "disk_workers": "2",
+  "latency_scope": "only probes completed during transfer waves; process and handshake included",
+  "sampled_peaks": {
+    "backend_rss_kib": 10160,
+    "backend_fds": 44,
+    "disk_pending_bytes": 0,
+    "disk_pending_ops": 0,
+    "backend_threads": 7
+  },
+  "backend_before": {
+    "backend_rss_kib": 6660,
+    "backend_threads": 5,
+    "backend_fds": 20
+  },
+  "backend_after": {
+    "backend_rss_kib": 10160,
+    "backend_threads": 7,
+    "backend_fds": 20
+  },
+  "resource_scope": "backend only; 50ms sampling may miss peaks; SDK processes/gateway/tmpfs page cache excluded",
+  "conditions": "local test, SYNC, process startup included; no production capacity claim"
+}

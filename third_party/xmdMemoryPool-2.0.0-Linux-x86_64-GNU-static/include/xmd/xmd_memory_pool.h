@@ -3,6 +3,7 @@
 #include "export.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -18,6 +19,7 @@ XMD_API size_t xmd_page_cache_limit(void);
 XMD_API void  xmd_set_large_cache_limit(size_t bytes);
 XMD_API size_t xmd_large_cache_limit(void);
 XMD_API void  xmd_release_unused(void);
+XMD_API int xmd_configure_large_cache(size_t global_bytes, uint64_t idle_milliseconds);
 
 #ifdef __cplusplus
 }

@@ -2,6 +2,16 @@
 
 异步 C API，可嵌入现有客户端。独立 SDK 不依赖 Muduo/epoll/内存池；Linux 服务端是单独组件，不包含在 SDK 内。
 
+**与中间件的关系（互不依赖）**
+
+| 用法 | 需要什么 |
+|---|---|
+| 只嵌 SDK | `cldt_client_sdk` + 任意 CLDT 数据面（`cloud_disk_server` / Server SDK / 自建） |
+| 只跑中间件 | `cldt_middleware`；可用旧 SDK / 任意 CLDT 客户端连数据端口 |
+| 二者配合 | SDK 仍只连数据端口；任务查询/取消走可选 HTTP（`cldt_task_admin` 或 curl），**不是** SDK 运行时依赖 |
+
+默认 `cldt_client_set_client_task_id` 为空；`cldt_client_last_server_task_id` 在对方未公告时返回空串。可选 `-DCLDT_SDK_BUILD_TASK_ADMIN=ON` 单独编译任务管理辅助库，不会链进 `cldt_client_sdk`。
+
 ## 构建与二进制集成
 
 默认静态库，启用 OpenSSL TLS，要求目标平台 OpenSSL >=1.1.1 开发库；部署应选择仍受维护的版本。
@@ -57,6 +67,8 @@ if (status != CLDT_STATUS_OK) { /* 停止提交，不回退明文 */ }
 
 最低 TLS1.2，支持 TLS1.3；强制验证证书链、有效期和 DNS/IP 身份。没有跳过验证或降级开关。server_name=NULL 时验证 create 的 host；ca_file=NULL 使用 OpenSSL 默认信任路径，**不等于 Windows/Android 原生证书库**，移动应用应显式提供 CA bundle。暂不实现证书吊销查询、证书绑定或双向 TLS。
 
+同一 client 复用 TLS 信任配置，减少重复加载 CA 的开销；每次连接仍验证证书链和主机名。替换 CA 文件后，应在 client 空闲时重新调用 `cldt_client_set_options`，或重新创建 client，以加载新的信任配置。
+
 服务端拓扑：`SDK --TLS--> stunnel:9443 --本机明文--> CLDT:9000`。模板见 `deploy/stunnel-server.conf`。使用有效证书链、受限权限私钥及高强度非空 token；stunnel 与后端应处于同一受信主机/网络命名空间。只对外暴露 TLS 入口。
 
 示例服务端现在默认监听 127.0.0.1；可用 `CLDT_BIND_IP` 显式修改。旧脚本若需通过 Linux 网卡 IP 直连原生服务，必须设置该变量；TLS 代理部署保持回环监听，避免明文绕过。
@@ -96,3 +108,4 @@ python3 transport/sdk/tests/security_regression.py --library /path/libcldt_clien
 明文Linux/Android原生上传保留sendfile；TLS走加密缓冲路径，默认每实例256KiB，可配置 CLDT_SDK_IO_BUFFER_SIZE，CLDT_SDK_ENABLE_SENDFILE=OFF用于对照。
 
 `tests/security_benchmark.py`用相同SDK、相同SYNC完成语义交错测明文/TLS，CPU包含客户端、后端及stunnel。结果和条件见 `benchmarks/sdk-security-performance.md`；本机内存盘不代表实际磁盘/公网/手机性能。历史 sdk-split-performance.md 的旧SDK下载不等待fsync，不能与本轮直接比较。
+构建支持 `-DCLDT_MODERN_CPP=AUTO|ON|OFF` 与 `-DCLDT_COROUTINE_BACKEND=AUTO|ON|OFF`：探测后选择 C++20/17/14。对外 C API 不变。服务端存储续体在 `transport/async/coroutine/` 与 `transport/async/thread/` 分目录实现；客户端 SDK 仍用现有线程模型，详见仓库 `docs/cpp-feature-modes.md`。

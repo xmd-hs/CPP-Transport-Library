@@ -1,0 +1,32 @@
+{
+  "clients": 32,
+  "size_mib": 16,
+  "waves": 3,
+  "sha256": "PASS",
+  "stat_failures": 0,
+  "stat_samples": 133,
+  "stat_p50_ms": 3.573523000000023,
+  "stat_p95_ms": 11.994166999983236,
+  "stat_p99_ms": 21.758727999980465,
+  "records": [
+    {
+      "wave": 0,
+      "seconds": 0.1679783470000018,
+      "mib_per_second": 3048.0118964380245,
+      "max_client_seconds": 0.10987139499999898
+    },
+    {
+      "wave": 1,
+      "seconds": 0.11888693199998102,
+      "mib_per_second": 4306.612942119507,
+      "max_client_seconds": 0.06560586800000578
+    },
+    {
+      "wave": 2,
+      "seconds": 0.08321574100000362,
+      "mib_per_second": 6152.682098930991,
+      "max_client_seconds": 0.0472613129999786
+    }
+  ],
+  "conditions": "local tmpfs, plaintext, SYNC, process startup included; no production capacity claim"
+}

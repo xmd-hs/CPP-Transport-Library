@@ -23,9 +23,22 @@ bool sendDownloadRequest(Stream &socket, const cldt_client *client, const Reques
     {
         return false;
     }
-    const std::string extra = transport::protocol::encodeExtra(client->token, normalized);
+    const std::string extra = transport::protocol::encodeExtra(
+        client->token, normalized, client->clientTaskId);
     return sendFrame(socket, static_cast<uint8_t>(transport::MessageType::kDownloadReq),
                      extra, std::string(), request.length, request.offset, 0);
+}
+
+void rememberServerTaskId(cldt_client *client, const std::string &extra)
+{
+    std::string path;
+    std::string taskId;
+    if (!transport::protocol::decodeTaskAnnounce(extra, &path, &taskId))
+    {
+        return;
+    }
+    std::lock_guard<std::mutex> lock(client->mutex);
+    client->lastServerTaskId = std::move(taskId);
 }
 
 int processUpload(cldt_client *client, Stream &socket, const Request &request,
@@ -50,7 +63,7 @@ int processUpload(cldt_client *client, Stream &socket, const Request &request,
         return CLDT_STATUS_INVALID_ARGUMENT;
     }
     if (!sendFrame(socket, static_cast<uint8_t>(transport::MessageType::kUploadReq),
-                   transport::protocol::encodeExtra(client->token, normalized),
+                   transport::protocol::encodeExtra(client->token, normalized, client->clientTaskId),
                    std::string(), 0, request.offset, fileSize))
     {
         closeFile(client, file); file = nullptr;
@@ -126,6 +139,7 @@ int processUpload(cldt_client *client, Stream &socket, const Request &request,
         *message = "unexpected upload response";
         return CLDT_STATUS_PROTOCOL_ERROR;
     }
+    rememberServerTaskId(client, response.extra);
     *message = "upload done";
     return CLDT_STATUS_OK;
 }
@@ -158,6 +172,7 @@ int processDownload(cldt_client *client, Stream &socket, const Request &request,
         *message = "unexpected download response";
         return CLDT_STATUS_PROTOCOL_ERROR;
     }
+    rememberServerTaskId(client, response.extra);
 
     void *file = nullptr;
     FileGuard guard{client, file};

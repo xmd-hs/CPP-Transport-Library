@@ -31,6 +31,7 @@ int cldt_client_set_options(cldt_client *client, const cldt_client_options *opti
         std::string name = options->server_name ? options->server_name : "";
         std::lock_guard<std::mutex> lock(client->mutex);
         if (client->busy || client->stopping) return CLDT_STATUS_BUSY;
+        cldt_sdk::freeClientTls(client);
         client->caFile.swap(ca);
         client->serverName.swap(name);
         client->connectTimeoutMs = options->connect_timeout_ms;

@@ -12,12 +12,12 @@
 
 | 项 | 要求 |
 |---|---|
-| 系统 | Linux x86_64（推荐 WSL2 / 原生 Linux） |
-| 编译器 | GCC，C++14 |
+| 系统 | 服务端核心：Linux x86_64（推荐 WSL2 / 原生 Linux） |
+| 编译器 | 服务端核心：GCC，C++14 或更新 |
 | 构建 | CMake ≥ 3.5 |
-| 第三方 | `third_party/xmdMemoryPool-2.0.0-Linux-x86_64-GNU-static` |
+| 第三方 | `third_party/` 下 Linux GNU / Windows MSVC 的 xmdMemoryPool 2.0.0 二进制包 |
 
-内存池预编译包来自上游 Release；若目录缺失，从 [v2.0.0](https://github.com/xmd-hs/xmdMemoryPool/releases/tag/v2.0.0) 下载 Linux GNU static 包并解压到 `third_party/`。
+内存池预编译包来自上游 [v2.0.0 Release](https://github.com/xmd-hs/xmdMemoryPool/releases/tag/v2.0.0)，包含 Linux GNU 和 Windows MSVC 的 shared/static 四种变体。CMake 按平台选择 static 包；校验值见 `third_party/SHA256SUMS-2.0.0.txt`。
 
 ## 构建
 
@@ -38,6 +38,7 @@ ctest --test-dir build --output-on-failure
 - `example/bench_download`
 - `example/cloud_disk_server`
 - `example/cloud_disk_client`
+- `example/cldt_middleware`（传输中间件进程：CLDT 数据面 + HTTP 状态面）
 - `example/p2p_seed` / `example/p2p_leech`（P2P DHT）
 
 ## 目录
@@ -46,8 +47,9 @@ ctest --test-dir build --output-on-failure
 muduo-core/
 ├── include/          # 网络库头文件（含 TcpClient / Connector）
 ├── src/              # 网络库实现
-├── transport/        # 云盘上传/下载传输库
-├── example/          # 回显、压测、云盘示例
+├── transport/        # 云盘上传/下载传输库 + middleware
+├── example/          # 回显、压测、云盘/中间件示例
+├── conf/             # 中间件示例配置
 ├── third_party/      # xmdMemoryPool 2.0.0 静态 SDK
 └── lib/              # 构建输出
 ```
@@ -55,6 +57,20 @@ muduo-core/
 核心类型：`EventLoop` / `Channel` / `EPollPoller` / `TcpServer` / `TcpClient` / `TcpConnection` / `Buffer` / `EventLoopThreadPool`。
 
 传输库类型：`transport::FileTransferServer` / `FileTransferClient` / `TransferSession` / `Codec`（协议魔数 `CLDT`，version=2）。
+
+中间件：`transport::middleware::MiddlewareService`（独立进程 `cldt_middleware`，数据面兼容现有 SDK；状态面提供 `/health` `/metrics` `/status` 与任务中心 `/tasks`；可选进程内 TLS 与 Redis 多节点）。详见 `transport/middleware/README.md`、`CLUSTER.md`。
+
+**SDK 与中间件互不依赖**：只嵌 `cldt_client_sdk` 时可对接任意 CLDT 服务端；只部署中间件时可用旧 SDK/自研客户端。配合使用时传文件仍走数据端口，任务查询走可选 HTTP（见 `transport/sdk/README.md`、`TASKS.md`）。
+
+任务中心：每次上传/下载自动生成 `task_id`，通过 `GET /tasks`、`GET /tasks/{task_id}` 查询进度/结果，通过 `POST /tasks/{task_id}/cancel` 取消。配置独立 `task_api_token` 启用管理访问；可接 Redis 做元数据持久化与跨节点查询/转发取消。接口见 [TASKS.md](transport/middleware/TASKS.md)，集群见 [CLUSTER.md](transport/middleware/CLUSTER.md)。
+
+服务端上传默认使用临时文件与原子替换，发布前失败保留旧版本；复制集群可配置 `cluster_replicas=2..8`，提供 SHA-256 校验副本、版本 CAS、防旧节点覆盖、后台补副本/迁移和按实际副本位置故障接管。启用配置、旧文件导入、Redis 持久性及容量边界见 [STORAGE.md](transport/middleware/STORAGE.md)。
+
+SDK 与中间件独立交付、通过 CLDT 协议配合：业务应用可链接 SDK 二进制后连接中间件，也可自行实现协议；SDK 仍可连接原 CLDT 服务端。HTTP 状态端不是文件传输 API。SDK 包不包含服务端；中间件包不要求调用方编译 SDK。
+
+服务端嵌入现在提供 Linux C++ Server SDK 安装包：`find_package(cldt_server_sdk 0.2 CONFIG REQUIRED)`，链接 `cldt::server`。`bash scripts/package_server_sdk.sh` 生成带头文件、预编译库、依赖和独立接入示例的包；限制与线程约定见 `transport/server_sdk/README.md`。Client SDK、Server SDK 和独立中间件分别面向客户端嵌入、Linux服务端嵌入、进程部署。
+
+中间件独立 Linux 包：`bash scripts/package_middleware.sh`。生产鉴权配置、systemd、TLS 代理及 30 秒停机排空说明见 `transport/middleware/README.md`。同条件 SDK/中间件性能与验证结果见 `benchmarks/middleware-validation.md`。
 
 本轮增强：
 
@@ -159,7 +175,7 @@ CTest 包含协议编解码、CRC 标准向量、路径 NUL 拒绝，以及真�
 
 上传并发较高时，可在服务端启动环境设置 `MUDUO_DISK_IO_WORKERS=4` 调整异步磁盘写入线程数（默认 2，范围 1～16）。WSL 4 路上传测试中，4 worker 比 2 worker 吞吐更高；真实磁盘收益较小且 CPU 用量会上升，请按实际磁盘和并发负载测量后再调整。客户端可单独设置 worker 数。
 
-异步磁盘队列设有硬上限：未完成写入最多 64 MiB、最多 1024 个操作。达到上限时当前传输返回 busy 并关闭连接，避免慢磁盘或突发并发导致内存无限增长。事件循环关闭时会等待已登记的磁盘操作结束，再丢弃尚未执行的完成回调，避免后台线程访问已关闭的事件循环资源。
+异步磁盘队列设有硬上限：未完成写入最多 64 MiB、最多 1024 个操作。达到上限时暂停接收并保留未提交的数据，通过完成通知和定时重试恢复。该上限不包含连接缓冲区和分配器保留内存，不能视为进程内存上限。事件循环关闭时会等待已登记的磁盘操作结束，再丢弃尚未执行的完成回调，避免后台线程访问已关闭的事件循环资源。
 
 产物另含 `example/test_codec`。
 
@@ -188,3 +204,4 @@ python3 scripts/p2p_demo.py
 - xmdMemoryPool：https://github.com/xmd-hs/xmdMemoryPool
 - 《Linux 多线程服务器编程》
 - 《Linux 高性能服务器编程》
+可选现代 C++：配置 `-DCLDT_MODERN_CPP=AUTO|ON|OFF`；配合 `-DCLDT_COROUTINE_BACKEND=AUTO|ON|OFF` 自动探测 C++20。服务端存储续体在 `transport/async/coroutine/`（协程）与 `transport/async/thread/`（回调）两套目录中分开实现。中间件 TLS 使用独立 EventLoop、`AsyncSocket` awaitable 和有界应用缓冲预算，不再每连接创建线程；TLS 会话编排仍在从回调状态机收敛到单一拥有协程，见[完成计划](docs/tls-coroutine-completion-plan.md)。

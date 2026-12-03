@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <cstdlib>
 #include <new>
+#include <chrono>
 #include <unistd.h>
 
 namespace transport
@@ -78,6 +79,7 @@ bool DiskIoPool::enqueue(Job job)
         if (stopping_ || capacity_->ops >= kMaxOutstandingOps ||
             job.bytes > kMaxOutstandingBytes - capacity_->bytes)
         {
+            ++capacity_->rejections;
             return false;
         }
         try
@@ -93,6 +95,7 @@ bool DiskIoPool::enqueue(Job job)
         // queued instance instead of relying on moved-from scalar members.
         capacity_->bytes += queue_.back().bytes;
         ++capacity_->ops;
+        reclaimPending_ = true;
     }
     cv_.notify_one();
     return true;
@@ -153,6 +156,14 @@ bool DiskIoPool::pwrite(EventLoop *loop,
 
 bool DiskIoPool::fsync(EventLoop *loop, int fd, SyncDone done)
 {
+    return work(loop, [fd] {
+        while (::fsync(fd) < 0) { if (errno != EINTR) return errno; }
+        return 0;
+    }, std::move(done));
+}
+
+bool DiskIoPool::work(EventLoop *loop, std::function<int()> work, SyncDone done)
+{
     if (!loop)
     {
         return false;
@@ -172,9 +183,9 @@ bool DiskIoPool::fsync(EventLoop *loop, int fd, SyncDone done)
         return false;
     }
     Job job;
-    job.type = OpType::kFsync;
+    job.type = OpType::kWork;
     job.loopOperation = std::move(loopOperation);
-    job.fd = fd;
+    job.work = std::move(work);
     job.reservation = std::move(reservation);
     job.syncDone = std::move(done);
     return enqueue(std::move(job));
@@ -187,7 +198,20 @@ void DiskIoPool::workerLoop()
         Job job;
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            cv_.wait(lock, [this] { return stopping_ || !queue_.empty(); });
+            if (!cv_.wait_for(lock, std::chrono::seconds(1),
+                             [this] { return stopping_ || !queue_.empty(); }))
+            {
+                const auto outstanding = stats();
+                const bool reclaim = reclaimPending_ && outstanding.ops == 0;
+                if (reclaim) reclaimPending_ = false;
+                lock.unlock();
+                // Return idle pool pages after bursts; do so off-reactor.
+                if (reclaim)
+                {
+                    xmd_memoryPool::MemoryPool::releaseUnused();
+                }
+                continue;
+            }
             if (stopping_ && queue_.empty())
             {
                 return;
@@ -230,28 +254,27 @@ void DiskIoPool::workerLoop()
             if (job.writeDone)
             {
                 auto done = std::move(job.writeDone);
-                auto reservation = job.reservation;
-                job.loopOperation.post([done, reservation, total, err]() { done(total, err); });
+                auto reservation = std::move(job.reservation);
+                job.loopOperation.post([done, reservation, total, err]() mutable {
+                    reservation.reset();
+                    done(total, err);
+                });
             }
             job.loopOperation = EventLoop::AsyncOperation();
+            job.data.reset();
         }
         else
         {
             int err = 0;
-            while (::fsync(job.fd) < 0)
-            {
-                if (errno == EINTR)
-                {
-                    continue;
-                }
-                err = errno;
-                break;
-            }
+            try { err = job.work(); } catch (...) { err = EIO; }
             if (job.syncDone)
             {
                 auto done = std::move(job.syncDone);
-                auto reservation = job.reservation;
-                job.loopOperation.post([done, reservation, err]() { done(err); });
+                auto reservation = std::move(job.reservation);
+                job.loopOperation.post([done, reservation, err]() mutable {
+                    reservation.reset();
+                    done(err);
+                });
             }
             job.loopOperation = EventLoop::AsyncOperation();
         }

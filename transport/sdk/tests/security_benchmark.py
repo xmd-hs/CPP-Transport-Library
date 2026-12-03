@@ -41,6 +41,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--library', type=Path, required=True)
     parser.add_argument('--server', type=Path, required=True)
+    parser.add_argument('--server-kind', choices=('native', 'middleware'), default='native')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--work-dir', type=Path, default=Path('/dev/shm'))
     parser.add_argument('--size-mib', type=int, default=256)
@@ -56,7 +57,7 @@ def main():
         with source.open('wb') as stream:
             for _ in range(args.size_mib): stream.write(bytes(range(256)) * 4096)
         expected = digest(source)
-        with services(args.server.resolve(), work) as (plain, secure, root):
+        with services(args.server.resolve(), work, args.server_kind) as (plain, secure, root):
             with concurrent.futures.ThreadPoolExecutor(max_workers=args.clients) as pool:
                 for round_index in range(-1, args.rounds):
                     order = (False, True) if round_index % 2 == 0 else (True, False)

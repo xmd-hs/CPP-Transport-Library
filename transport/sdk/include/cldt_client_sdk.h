@@ -85,6 +85,8 @@ enum cldt_durability
 // TLS never falls back to plaintext. CA verification and hostname/IP checks
 // are mandatory. ca_file=NULL uses OpenSSL's default trust paths (not the
 // Windows/Android OS certificate store); mobile apps should supply a CA bundle.
+// TLS trust configuration is cached per client. After replacing a CA file,
+// call set_options again while idle (or recreate the client) to reload it.
 typedef struct cldt_client_options
 {
     size_t struct_size;
@@ -133,6 +135,21 @@ CLDT_SDK_API cldt_client *cldt_client_create(const char *host,
 // callbacks on its worker thread; close() must flush writes before returning.
 CLDT_SDK_API int cldt_client_set_file_io(cldt_client *client,
                                          const cldt_file_io *file_io);
+
+// Optional printable-ASCII correlation id (<=128 chars). NULL/"" clears it.
+// Included in upload/download request extras when non-empty. Plain CLDT servers
+// that only understand token+path keep working when this stays empty (default).
+// Middleware may record it as client_task_id; the SDK never requires middleware.
+CLDT_SDK_API int cldt_client_set_client_task_id(cldt_client *client,
+                                                const char *client_task_id);
+
+// Copies the server task id announced by the latest completed upload/download.
+// buffer receives a NUL-terminated string; empty when the peer did not announce
+// one (typical for cloud_disk_server / Server SDK without the task center).
+// Returns CLDT_STATUS_OK, or INVALID_ARGUMENT when buffer/capacity is unusable.
+CLDT_SDK_API int cldt_client_last_server_task_id(const cldt_client *client,
+                                                 char *buffer,
+                                                 size_t capacity);
 
 // Requests are asynchronous. One request may be active per client instance;
 // another submission returns CLDT_STATUS_BUSY until its completion callback.

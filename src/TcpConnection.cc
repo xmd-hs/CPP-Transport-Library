@@ -195,10 +195,8 @@ void TcpConnection::sendInLoop(const void *data, size_t len)
                 break;
             }
             LOG_ERROR("TcpConnection::sendInLoop");
-            if (errno == EPIPE || errno == ECONNRESET)
-            {
-                faultError = true;
-            }
+            faultError = true;
+            forceClose();
             nwrote = static_cast<ssize_t>(len - remaining);
             break;
         }
@@ -263,11 +261,8 @@ void TcpConnection::sendBufferInLoop(Buffer &&buf)
                 break;
             }
             LOG_ERROR("TcpConnection::sendBufferInLoop");
-            if (errno == EPIPE || errno == ECONNRESET)
-            {
-                return;
-            }
-            break;
+            forceClose();
+            return;
         }
         if (buf.readableBytes() == 0)
         {
@@ -397,9 +392,10 @@ void TcpConnection::handleRead(Timestamp receiveTime)
     }
     else // 出错了
     {
+        if (savedErrno == EAGAIN || savedErrno == EWOULDBLOCK) return;
         errno = savedErrno;
         LOG_ERROR("TcpConnection::handleRead");
-        handleError();
+        forceClose();
     }
 }
 
@@ -453,11 +449,13 @@ void TcpConnection::handleWrite()
     else
     {
         LOG_ERROR("TcpConnection::handleWrite");
+        if (savedErrno != EAGAIN && savedErrno != EWOULDBLOCK) forceClose();
     }
 }
 
 void TcpConnection::handleClose()
 {
+    if (state_ == kDisconnected) return;
     sendFileRemaining_ = 0;
     sendFileOwner_.reset();
     LOG_DEBUG("TcpConnection::handleClose fd=%d state=%d\n", channel_->fd(), (int)state_);
@@ -489,6 +487,7 @@ void TcpConnection::handleError()
         err = optval;
     }
     LOG_ERROR("TcpConnection::handleError name:%s - SO_ERROR:%d\n", name_.c_str(), err);
+    if (err != 0) forceClose();
 }
 
 // 新增的零拷贝发送函数
@@ -529,6 +528,7 @@ void TcpConnection::sendFile(int fileDescriptor, off_t offset, size_t count, boo
             return;
         }
         self->sendFileOwner_ = owner;
+        self->fileBytesSent_ = 0;
         self->sendFileInLoop(owner->fd, offset, count);
     });
 }
@@ -576,31 +576,29 @@ void TcpConnection::sendFileInLoop(int fileDescriptor, off_t offset, size_t coun
         return;
     }
 
-    // Keep each syscall at most 1 MiB (4 MiB batches were withdrawn), but keep
-    // writing until EAGAIN so a single EPOLLOUT can fill the socket buffer.
-    while (count > 0)
+    // Bound each callback while keeping the budget tunable for measured workloads.
+    size_t budget = CLDT_SENDFILE_CALLBACK_BYTES;
+    while (count > 0 && (!CLDT_BOUNDED_REACTOR_BATCHES || budget > 0))
     {
         ssize_t bytesSent;
         do
         {
             bytesSent = ::sendfile(socket_->fd(), fileDescriptor, &offset,
-                                   std::min(count, size_t(1024 * 1024)));
+                                   std::min(count, CLDT_BOUNDED_REACTOR_BATCHES
+                                       ? std::min(budget, size_t(1024 * 1024))
+                                       : size_t(1024 * 1024)));
         } while (bytesSent < 0 && errno == EINTR);
 
         if (bytesSent > 0)
         {
+            fileBytesSent_ += static_cast<uint64_t>(bytesSent);
             lastFileWriteTime_ = std::chrono::steady_clock::now();
             count -= static_cast<size_t>(bytesSent);
+            budget -= std::min(budget, static_cast<size_t>(bytesSent));
             continue;
         }
         if (bytesSent == 0)
         {
-            sendFileRemaining_ = 0;
-            sendFileOwner_.reset();
-            if (channel_->isWriting())
-            {
-                channel_->disableWriting();
-            }
             LOG_ERROR("TcpConnection::sendFileInLoop unexpected EOF\n");
             forceClose();
             return;

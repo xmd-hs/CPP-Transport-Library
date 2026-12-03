@@ -53,6 +53,7 @@ public:
 
     static XMD_API void releaseUnused();
     static XMD_API MemoryPoolStats stats();
+    static XMD_API bool configureLargeCache(std::size_t globalBytes, std::uint64_t idleMilliseconds);
 
     template<typename T, typename... Args>
     static T* newElement(Args&&... args)

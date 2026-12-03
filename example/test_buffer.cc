@@ -17,7 +17,7 @@ int main()
     Buffer buffer;
     const std::string payload(65535, 'p');
     for (int i = 0; i < 8; ++i) buffer.append(payload.data(), payload.size());
-    check(buffer.storageBytes() == 512 * 1024, "512KiB minus prepend stays in 512KiB pool class");
+    check(buffer.storageBytes() == 512 * 1024, "512KiB minus prepend uses aligned capacity");
     buffer.retrieve(250000);
     std::string expected(buffer.peek(), buffer.readableBytes());
     const std::string tail(600000, 'q');

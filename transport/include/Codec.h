@@ -15,6 +15,7 @@ struct DecodedFrame
     std::string body;
     std::string token;
     std::string path;
+    std::string clientTaskId; // optional; empty when absent
 };
 
 enum class DecodeStatus

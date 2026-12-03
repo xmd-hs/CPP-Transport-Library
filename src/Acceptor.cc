@@ -27,7 +27,7 @@ Acceptor::Acceptor(EventLoop *loop, const InetAddress &listenAddr, bool reusepor
     , listenning_(false)
 {
     acceptSocket_.setReuseAddr(true);
-    acceptSocket_.setReusePort(true);
+    acceptSocket_.setReusePort(reuseport);
     acceptSocket_.bindAddress(listenAddr);
     // TcpServer::start() => Acceptor.listen() 如果有新用户连接 要执行一个回调(accept => connfd => 打包成Channel => 唤醒subloop)
     // baseloop监听到有事件发生 => acceptChannel_(listenfd) => 执行该回调函数
@@ -56,7 +56,9 @@ void Acceptor::handleRead()
     std::vector<std::pair<int, InetAddress>> accepted;
     accepted.reserve(64);
 
-    while (true)
+    // Bound each readiness callback so connection floods cannot starve timers
+    // and existing connections. Level-triggered epoll revisits the backlog.
+    while (!CLDT_BOUNDED_REACTOR_BATCHES || accepted.size() < 64)
     {
         InetAddress peerAddr;
         int connfd = acceptSocket_.accept(&peerAddr);

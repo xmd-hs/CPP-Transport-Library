@@ -1,0 +1,75 @@
+{
+  "label": "bounded-reactor",
+  "clients": 128,
+  "size_mib": 8,
+  "waves": 10,
+  "sha256": "PASS",
+  "stat_failures": 0,
+  "stat_samples": 799,
+  "stat_p50_ms": 3.234109000004537,
+  "stat_p95_ms": 13.10592199996563,
+  "stat_p99_ms": 60.742043999994166,
+  "records": [
+    {
+      "wave": 0,
+      "seconds": 0.31436829099999386,
+      "mib_per_second": 3257.325975029778,
+      "max_client_seconds": 0.12723077999999077
+    },
+    {
+      "wave": 1,
+      "seconds": 0.22780030199999146,
+      "mib_per_second": 4495.165243459766,
+      "max_client_seconds": 0.0781948289999832
+    },
+    {
+      "wave": 2,
+      "seconds": 0.19979562700001452,
+      "mib_per_second": 5125.23730061382,
+      "max_client_seconds": 0.08725871400002916
+    },
+    {
+      "wave": 3,
+      "seconds": 0.25874291500002755,
+      "mib_per_second": 3957.596288191663,
+      "max_client_seconds": 0.11196697000002587
+    },
+    {
+      "wave": 4,
+      "seconds": 0.23483762699999033,
+      "mib_per_second": 4360.45966347651,
+      "max_client_seconds": 0.10368265400001064
+    },
+    {
+      "wave": 5,
+      "seconds": 0.26455972200000133,
+      "mib_per_second": 3870.5816299579983,
+      "max_client_seconds": 0.09969324299999016
+    },
+    {
+      "wave": 6,
+      "seconds": 0.23030896000000212,
+      "mib_per_second": 4446.201311490402,
+      "max_client_seconds": 0.08664273300001923
+    },
+    {
+      "wave": 7,
+      "seconds": 0.22456715999999233,
+      "mib_per_second": 4559.883110246552,
+      "max_client_seconds": 0.08690002500003402
+    },
+    {
+      "wave": 8,
+      "seconds": 0.26826662299998816,
+      "mib_per_second": 3817.098036828999,
+      "max_client_seconds": 0.10594325499999968
+    },
+    {
+      "wave": 9,
+      "seconds": 0.24860573299997668,
+      "mib_per_second": 4118.971785739535,
+      "max_client_seconds": 0.12521774300000743
+    }
+  ],
+  "conditions": "local tmpfs, plaintext, SYNC, process startup included; no production capacity claim"
+}

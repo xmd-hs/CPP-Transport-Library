@@ -39,12 +39,19 @@ public:
                 WriteDone done);
 
     bool fsync(EventLoop *loop, int fd, SyncDone done);
+    bool work(EventLoop *loop, std::function<int()> work, SyncDone done);
+    struct Stats { size_t bytes; size_t ops; uint64_t capacityRejections; };
+    Stats stats() const
+    {
+        std::lock_guard<std::mutex> lock(capacity_->mutex);
+        return {capacity_->bytes, capacity_->ops, capacity_->rejections};
+    }
 
 private:
     enum class OpType
     {
         kPwrite,
-        kFsync
+        kWork
     };
 
     struct OutstandingReservation;
@@ -61,6 +68,7 @@ private:
         std::shared_ptr<PoolString> data;
         WriteDone writeDone;
         SyncDone syncDone;
+        std::function<int()> work;
     };
 
     struct OutstandingReservation
@@ -81,6 +89,7 @@ private:
         std::mutex mutex;
         size_t bytes = 0;
         size_t ops = 0;
+        uint64_t rejections = 0;
     };
 
     explicit DiskIoPool(size_t workers = 2);
@@ -95,6 +104,7 @@ private:
     std::queue<Job> queue_;
     std::shared_ptr<CapacityState> capacity_;
     bool stopping_;
+    bool reclaimPending_ = false;
     std::vector<std::thread> workers_;
 };
 

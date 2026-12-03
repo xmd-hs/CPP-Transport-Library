@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 project(cldt_client_sdk VERSION 0.2.0 LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 14)
+include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/ModernCpp.cmake)
+set(CMAKE_CXX_STANDARD ${CLDT_CPP_STANDARD})
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
@@ -140,6 +141,18 @@ if(MSVC)
     target_compile_options(cldt_client_sdk PRIVATE /W4 /permissive- /utf-8)
 else()
     target_compile_options(cldt_client_sdk PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# Optional middleware task HTTP helper. Never linked into cldt_client_sdk.
+option(CLDT_SDK_BUILD_TASK_ADMIN "Build optional cldt_task_admin helper library" OFF)
+if(CLDT_SDK_BUILD_TASK_ADMIN)
+    add_library(cldt_task_admin STATIC src/cldt_task_admin.c)
+    add_library(cldt::task_admin ALIAS cldt_task_admin)
+    target_include_directories(cldt_task_admin PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+    if(WIN32)
+        target_link_libraries(cldt_task_admin PUBLIC ws2_32)
+    endif()
 endif()
 
 option(CLDT_SDK_BUILD_EXAMPLE "Build the SDK command-line integration sample" OFF)

@@ -1,0 +1,10 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+set(_CLDT_XMD_POOL_VARIANT "@XMD_MEMORY_POOL_VARIANT@")
+find_dependency(xmdMemoryPool 2.0.0 EXACT CONFIG
+    PATHS "${PACKAGE_PREFIX_DIR}/dependencies/${_CLDT_XMD_POOL_VARIANT}" NO_DEFAULT_PATH)
+if(@CLDT_SERVER_HAS_OPENSSL@)
+    find_dependency(OpenSSL COMPONENTS SSL Crypto)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/cldtServerTargets.cmake")

@@ -73,6 +73,49 @@ int cldt_client_set_file_io(cldt_client *client, const cldt_file_io *file_io)
     return CLDT_STATUS_OK;
 }
 
+int cldt_client_set_client_task_id(cldt_client *client, const char *client_task_id)
+{
+    if (!client)
+    {
+        return CLDT_STATUS_INVALID_ARGUMENT;
+    }
+    std::string id = client_task_id ? client_task_id : "";
+    if (id.size() > transport::protocol::kMaxClientTaskIdLen ||
+        id.find('\0') != std::string::npos)
+    {
+        return CLDT_STATUS_INVALID_ARGUMENT;
+    }
+    for (unsigned char c : id)
+    {
+        if (c < 0x20 || c > 0x7e)
+        {
+            return CLDT_STATUS_INVALID_ARGUMENT;
+        }
+    }
+    std::lock_guard<std::mutex> lock(client->mutex);
+    if (client->busy || client->stopping)
+    {
+        return CLDT_STATUS_BUSY;
+    }
+    client->clientTaskId = std::move(id);
+    return CLDT_STATUS_OK;
+}
+
+int cldt_client_last_server_task_id(const cldt_client *client, char *buffer, size_t capacity)
+{
+    if (!client || !buffer || capacity == 0)
+    {
+        return CLDT_STATUS_INVALID_ARGUMENT;
+    }
+    std::lock_guard<std::mutex> lock(client->mutex);
+    if (client->lastServerTaskId.size() + 1 > capacity)
+    {
+        return CLDT_STATUS_INVALID_ARGUMENT;
+    }
+    std::memcpy(buffer, client->lastServerTaskId.c_str(), client->lastServerTaskId.size() + 1);
+    return CLDT_STATUS_OK;
+}
+
 int cldt_client_upload(cldt_client *client, const char *local_identifier,
                        const char *remote_relative_path, uint64_t offset)
 try
@@ -173,6 +216,7 @@ void cldt_client_destroy(cldt_client *client)
     {
         client->worker.join();
     }
+    freeClientTls(client);
     delete client;
 #if defined(_WIN32)
     ::WSACleanup();

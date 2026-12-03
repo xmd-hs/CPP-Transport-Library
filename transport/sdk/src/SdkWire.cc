@@ -116,7 +116,7 @@ bool receiveFrame(Stream &socket, Frame *frame)
         type == static_cast<uint8_t>(transport::MessageType::kError)
             ? static_cast<size_t>(bodyLen)
             : 0;
-    if (extraLen > transport::protocol::kMaxPathLen + transport::protocol::kMaxTokenLen + 1 ||
+    if (extraLen > transport::protocol::kMaxExtraLen ||
         encodedBodyLength > transport::protocol::kMaxErrorLen)
     {
         return false;

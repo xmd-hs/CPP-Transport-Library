@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-03",
+  "environment": "WSL Ubuntu, local TLS middleware, interface 192.168.80.211",
+  "workload": "Five alternating-order runs per backend; each run has 8 concurrent SDK clients, each uploading and downloading 8 MiB; SHA-256 checked; 48 idle TLS sessions held; middleware thread count sampled before/after",
+  "results": {
+    "C++20 coroutine": {
+      "throughput_mib_s_samples": [443.2577, 435.2150, 466.3729, 429.6453, 425.4863],
+      "throughput_mib_s_median": 435.2150,
+      "transfer_latency_p50_ms_samples": [130.3267, 132.6894, 110.7767, 117.1633, 124.9495],
+      "transfer_latency_p95_ms_samples": [162.8435, 164.7751, 149.7211, 166.2753, 165.2058],
+      "threads_before_idle_sessions": [6, 6, 6, 6, 6],
+      "threads_after_idle_sessions": [6, 6, 6, 6, 6],
+      "sha256": "PASS"
+    },
+    "C++14 callback": {
+      "throughput_mib_s_samples": [455.6934, 541.4504, 445.3418, 475.9234, 470.1707],
+      "throughput_mib_s_median": 470.1707,
+      "transfer_latency_p50_ms_samples": [129.7955, 109.3799, 121.1748, 124.5801, 126.1434],
+      "transfer_latency_p95_ms_samples": [157.8999, 140.0486, 149.7587, 145.0860, 146.5854],
+      "threads_before_idle_sessions": [6, 6, 6, 6, 6],
+      "threads_after_idle_sessions": [6, 6, 6, 6, 6],
+      "sha256": "PASS"
+    }
+  },
+  "interpretation": "In this local workload the coroutine median throughput was 7.4% below the callback median. Samples are noisy and do not establish a general performance regression, but they provide no evidence that the coroutine path is faster. Both paths kept thread count constant with 48 idle TLS sessions and passed file-integrity checks.",
+  "limits": "WSL loopback/interface and process RSS sampling are noisy; this is not a production capacity claim. Storage, CPU, kernel memory, concurrent full-duplex slow-reader cases and larger concurrency levels are not represented."
+}

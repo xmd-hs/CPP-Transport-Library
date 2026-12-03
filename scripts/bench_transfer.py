@@ -37,6 +37,7 @@ def main():
     parser.add_argument('--bin-dir', type=Path,
                         default=Path(__file__).resolve().parents[1] / 'example')
     parser.add_argument('--size-mib', type=int, default=64)
+    parser.add_argument('--server-kind', choices=('native', 'middleware'), default='native')
     parser.add_argument('--clients', type=int, default=4)
     parser.add_argument('--mode', choices=('both', 'upload', 'download'), default='both')
     parser.add_argument('--client-kind', choices=('native', 'sdk'), default='native',
@@ -86,8 +87,15 @@ def main():
                 client_env['MUDUO_DISK_IO_WORKERS'] = str(args.client_disk_workers)
             else:
                 client_env.pop('MUDUO_DISK_IO_WORKERS', None)
-            server = subprocess.Popen([str(binaries / 'cloud_disk_server'), str(args.port),
-                                       str(work / 'root'), str(args.server_io_threads), 'bench-token'],
+            command = [str(binaries / 'cloud_disk_server'), str(args.port),
+                       str(work / 'root'), str(args.server_io_threads), 'bench-token']
+            if args.server_kind == 'middleware':
+                config = work / 'middleware.conf'
+                config.write_text(f'bind_ip={args.host}\nport={args.port}\nroot_dir={work}/root\n'
+                                  f'io_threads={args.server_io_threads}\nauth_token=bench-token\n'
+                                  'require_auth=1\nstatus_port=0\nlog_transfers=0\nmax_connections=0\n')
+                command = [str(binaries / 'cldt_middleware'), str(config)]
+            server = subprocess.Popen(command,
                                       stdout=log, stderr=subprocess.STDOUT, env=server_env)
             try:
                 deadline = time.monotonic() + 10
@@ -146,7 +154,7 @@ def main():
                         source.unlink()
                         for i in range(1, args.clients):
                             (work / ('root/bench/%d.bin' % i)).unlink()
-                    print(json.dumps(dict(mode=mode, client_kind=args.client_kind,
+                    print(json.dumps(dict(mode=mode, server_kind=args.server_kind, client_kind=args.client_kind,
                                           clients=args.clients,
                                           host=args.host,
                                           size_mib=args.size_mib, seconds=round(elapsed, 4),

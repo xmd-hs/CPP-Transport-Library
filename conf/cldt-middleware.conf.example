@@ -1,0 +1,49 @@
+# CLDT 传输中间件示例配置
+# 数据面协议与现有 SDK / cloud_disk_client 兼容
+
+bind_ip=127.0.0.1
+port=9000
+root_dir=./middleware_root
+io_threads=2
+
+# 留空表示不鉴权（兼容旧演示）
+auth_token=
+# 为 1 时若 auth_token 为空则拒绝启动
+require_auth=0
+
+idle_timeout_sec=60
+# 0 表示不限制连接数
+max_connections=128
+# 0 表示不限制上传大小
+max_upload_bytes=0
+
+status_bind_ip=127.0.0.1
+# 0 关闭 status HTTP
+status_port=9100
+log_transfers=1
+status_max_connections=32
+status_timeout_sec=5
+
+# 任务查询/取消的独立管理凭证；为空则禁用任务 HTTP
+# 该凭证可管理本进程全部任务，不是普通用户数据 token
+task_api_token=
+task_capacity=4096
+task_retention_sec=3600
+
+# 进程内 TLS 终结（演示可替代 stunnel），明文中继到 bind_ip:port
+# 生成：openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem -days 365 -nodes
+tls_enable=0
+tls_bind_ip=0.0.0.0
+tls_port=9443
+tls_cert_file=
+tls_key_file=
+
+# 集群：填写 redis_host 启用多节点注册与路径归属
+# 留空 redis_host 则为单机（SDK 用法不变）
+# redis_host=127.0.0.1
+# redis_port=6379
+# redis_password=
+# cluster_lease_sec=15
+# node_id=
+# advertise_data_ip=127.0.0.1
+# advertise_status_ip=127.0.0.1

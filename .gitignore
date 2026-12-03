@@ -18,7 +18,12 @@
 __pycache__/
 *.log
 /example/test_receive
+/example/test_redis_faults
 /example/test_disk_io
+/example/cldt_middleware
+/example/cldt_middleware.coro
+/example/cldt_middleware.callback
+~$*.docx
 
 # Local one-off diagnostics; keep these out of the source repository.
 /example/_py_udp.py
@@ -26,3 +31,8 @@ __pycache__/
 /example/_run_demo.py
 /example/_run_perf.py
 /example/_run_smoke.py
+/example/test_cpp_compat
+/example/test_coroutine_work
+/example/test_async_socket
+/example/test_tls_budget
+/example/test_tls_relay

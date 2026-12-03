@@ -5,6 +5,8 @@
         cldt_client_set_options;
         cldt_client_set_file_sync;
         cldt_client_set_file_io;
+        cldt_client_set_client_task_id;
+        cldt_client_last_server_task_id;
         cldt_client_upload;
         cldt_client_download;
         cldt_client_stat;

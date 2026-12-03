@@ -94,6 +94,7 @@ struct Stream
 bool connectStream(Stream &stream);
 bool startTls(Stream &stream, Clock::time_point deadline);
 void freeTls(Stream &stream);
+void freeClientTls(cldt_client *client);
 int tlsRead(Stream &stream, void *data, int size);
 int tlsWrite(Stream &stream, const void *data, int size);
 bool waitSocket(Stream &stream, bool writing, Clock::time_point deadline);
@@ -144,6 +145,8 @@ struct cldt_client
     std::string host;
     uint16_t port = 0;
     std::string token;
+    std::string clientTaskId;
+    std::string lastServerTaskId;
     cldt_progress_fn progress = nullptr;
     cldt_done_fn done = nullptr;
     void *userData = nullptr;
@@ -153,11 +156,12 @@ struct cldt_client
     uint32_t connectTimeoutMs = 10000;
     uint32_t ioTimeoutMs = 60000;
     bool tlsEnabled = false;
+    void *tlsContextCache = nullptr;
     std::string caFile;
     std::string serverName;
     int durability = CLDT_DURABILITY_SYNC;
 
-    std::mutex mutex;
+    mutable std::mutex mutex;
     std::condition_variable cv;
     std::deque<cldt_sdk::Request> requests;
     std::thread worker;

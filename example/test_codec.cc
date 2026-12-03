@@ -101,6 +101,8 @@ void testPathNormalize()
     CHECK(!normalizeRelPath("/abs", &out), "reject absolute");
     CHECK(!normalizeRelPath("a\\b", &out), "reject backslash");
     CHECK(!normalizeRelPath(std::string("a\0b", 3), &out), "reject embedded NUL");
+    CHECK(!transport::protocol::resolveUnderRoot("/proc/cldt-nonexistent-root", "file", &out),
+          "unresolvable storage root fails closed");
     CHECK(transport::protocol::crc32("123456789", 9) == 0xCBF43926u,
           "standard CRC32 vector");
     const uint32_t first = transport::protocol::crc32("1234", 4);
@@ -121,6 +123,38 @@ void testErrorBody()
     CHECK(out.header.offset == 5, "error code in offset");
 }
 
+void testOptionalTaskIds()
+{
+    using transport::protocol::decodeExtra;
+    using transport::protocol::decodeTaskAnnounce;
+    using transport::protocol::encodeExtra;
+    using transport::protocol::encodeTaskAnnounce;
+
+    std::string token, path, clientId;
+    const std::string legacy = encodeExtra("secret", "docs/a.bin");
+    CHECK(decodeExtra(legacy, &token, &path, &clientId) && token == "secret" &&
+              path == "docs/a.bin" && clientId.empty(),
+          "legacy extra unchanged");
+
+    const std::string withClient = encodeExtra("secret", "docs/a.bin", "job-42");
+    CHECK(decodeExtra(withClient, &token, &path, &clientId) && token == "secret" &&
+              path == "docs/a.bin" && clientId == "job-42",
+          "optional client task id");
+
+    const std::string noToken = encodeExtra("", "docs/a.bin", "job-42");
+    CHECK(decodeExtra(noToken, &token, &path, &clientId) && token.empty() &&
+              path == "docs/a.bin" && clientId == "job-42",
+          "client task id without auth token");
+
+    std::string announcePath, serverId;
+    const std::string announce = encodeTaskAnnounce("docs/a.bin", "abcd-1");
+    CHECK(decodeTaskAnnounce(announce, &announcePath, &serverId) &&
+              announcePath == "docs/a.bin" && serverId == "abcd-1",
+          "server task announce");
+    CHECK(encodeTaskAnnounce("docs/a.bin", "").find('\0') == std::string::npos,
+          "empty announce stays legacy path");
+}
+
 int main()
 {
     testRoundTrip();
@@ -129,6 +163,7 @@ int main()
     testBadChecksum();
     testPathNormalize();
     testErrorBody();
+    testOptionalTaskIds();
 
     std::printf("result: %s (%d failed)\n", g_failed == 0 ? "PASS" : "FAIL", g_failed);
     return g_failed == 0 ? 0 : 1;

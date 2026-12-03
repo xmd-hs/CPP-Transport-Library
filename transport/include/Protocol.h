@@ -33,6 +33,8 @@ enum class MessageType : uint8_t
     kError = 5,
     kStatReq = 6,
     kStatResp = 7,
+    kReplicaUploadReq = 20,
+    kReplicaDownloadReq = 21,
 };
 
 enum TransferFlags : uint16_t
@@ -64,6 +66,8 @@ constexpr size_t kHeaderSize = sizeof(TransferHeader);
 constexpr size_t kMaxPathLen = 4096;
 constexpr size_t kMaxErrorLen = 1024;
 constexpr size_t kMaxTokenLen = 256;
+constexpr size_t kMaxClientTaskIdLen = 128;
+constexpr size_t kMaxExtraLen = kMaxTokenLen + 1 + kMaxPathLen + 1 + kMaxClientTaskIdLen;
 constexpr size_t kPumpBatch = 1024 * 1024;
 constexpr size_t kPumpChunk = 256 * 1024;
 
@@ -90,9 +94,22 @@ inline void encodeHeader(TransferHeader *out,
     out->checksum = 0;
 }
 
-// extra 编码：token 为空则仅 path；否则 token + '\0' + path
-std::string encodeExtra(const std::string &token, const std::string &path);
-bool decodeExtra(const std::string &extra, std::string *token, std::string *path);
+// Request extra (backward compatible):
+//   path
+//   token + '\0' + path
+//   token + '\0' + path + '\0' + client_task_id   (client_task_id optional; empty => 2-field form)
+// Empty token with client_task_id uses a leading '\0'.
+// Response helpers below are independent of auth encoding.
+std::string encodeExtra(const std::string &token,
+                        const std::string &path,
+                        const std::string &clientTaskId = std::string());
+bool decodeExtra(const std::string &extra,
+                 std::string *token,
+                 std::string *path,
+                 std::string *clientTaskId = nullptr);
+// UploadDone/DownloadResp optional announce: path or path + '\0' + server_task_id
+std::string encodeTaskAnnounce(const std::string &path, const std::string &serverTaskId);
+bool decodeTaskAnnounce(const std::string &extra, std::string *path, std::string *serverTaskId);
 
 // 规范化相对路径：拒绝绝对路径、..、空段、反斜杠；输出用 '/' 连接。
 bool normalizeRelPath(const std::string &input, std::string *normalized);
@@ -101,6 +118,9 @@ bool normalizeRelPath(const std::string &input, std::string *normalized);
 bool resolveUnderRoot(const std::string &rootDir,
                       const std::string &relPath,
                       std::string *absOut);
+// Descriptor-relative traversal; rejects symlinks in all relative components.
+int openUnderRoot(const std::string &rootDir, const std::string &relPath,
+                  int flags, bool createParents = false);
 
 } // namespace protocol
 } // namespace transport

@@ -22,6 +22,7 @@ public:
     bool listenning() const { return listenning_; }
     // 监听本地端口
     void listen();
+    void stop() { listenning_ = false; acceptChannel_.disableAll(); }
 
 private:
     void handleRead();//处理新用户的连接事件

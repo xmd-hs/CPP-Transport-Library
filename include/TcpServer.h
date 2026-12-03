@@ -51,6 +51,8 @@ public:
      * 线程安全.
      */
     void start();
+    // Call on the base loop. Existing connections continue draining.
+    void stopAccepting() { acceptor_->stop(); }
 
 private:
     void newConnection(int sockfd, const InetAddress &peerAddr);

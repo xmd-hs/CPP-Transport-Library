@@ -76,11 +76,38 @@ bool run(bool closeInCallback)
     return valid && done && (closeInCallback ? callbacks == 1 : received == source.size());
 }
 
+bool writeFailure(bool moveBuffer)
+{
+    int sockets[2];
+    if (::socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, sockets)) return false;
+    EventLoop loop;
+    auto conn = std::make_shared<TcpConnection>(
+        &loop, "write-error-test", sockets[0], InetAddress(), InetAddress());
+    int closes = 0;
+    conn->setCloseCallback([&](const TcpConnectionPtr &) { ++closes; loop.quit(); });
+    conn->connectEstablished();
+    // Peer refuses reads while keeping its write side open: no EOF can hide
+    // failure to close on EPIPE, and no transfer idle timer is installed.
+    ::shutdown(sockets[1], SHUT_RD);
+    if (moveBuffer) {
+        Buffer bytes;
+        bytes.append("payload", 7);
+        conn->send(std::move(bytes));
+    } else conn->send(std::string("payload"));
+    loop.runAfter(.1, [&] { loop.quit(); });
+    loop.loop();
+    conn->connectDestroyed();
+    ::close(sockets[1]);
+    return closes == 1;
+}
+
 int main()
 {
     const bool retained = run(false);
     const bool closed = run(true);
+    const bool writeErrors = writeFailure(false) && writeFailure(true);
     std::printf("retained bytes: %s; callback closes connection: %s\n",
                 retained ? "PASS" : "FAIL", closed ? "PASS" : "FAIL");
-    return retained && closed ? 0 : 1;
+    std::printf("fatal writes close exactly once without idle guard: %s\n", writeErrors ? "PASS" : "FAIL");
+    return retained && closed && writeErrors ? 0 : 1;
 }

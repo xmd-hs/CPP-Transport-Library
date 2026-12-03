@@ -216,7 +216,7 @@ def port():
 
 
 @contextlib.contextmanager
-def services(server, work):
+def services(server, work, server_kind='native'):
     plain, secure = port(), port()
     root = work / 'root'
     root.mkdir()
@@ -227,7 +227,13 @@ def services(server, work):
     processes = []
     with (work / 'services.log').open('wb') as log:
         try:
-            processes.append(subprocess.Popen([str(server), str(plain), str(root), '2', 'test-token'],
+            command = [str(server), str(plain), str(root), '2', 'test-token']
+            if server_kind == 'middleware':
+                middleware_config = work / 'middleware.conf'
+                middleware_config.write_text(f'bind_ip={HOST}\nport={plain}\nroot_dir={root}\n'
+                    'io_threads=2\nauth_token=test-token\nrequire_auth=1\nstatus_port=0\nlog_transfers=0\n')
+                command = [str(server), str(middleware_config)]
+            processes.append(subprocess.Popen(command,
                              env=dict(os.environ, CLDT_BIND_IP=HOST), stdout=log, stderr=log))
             wait_port(plain, processes[-1])
             processes.append(subprocess.Popen(['stunnel', str(config)], stdout=log, stderr=log))
@@ -244,6 +250,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--library', type=Path, required=True)
     parser.add_argument('--server', type=Path)
+    parser.add_argument('--server-kind', choices=('native', 'middleware'), default='native')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--tls-unavailable', action='store_true',
                         help='Check a TLS-off binary rejects secure configuration')
@@ -278,6 +285,24 @@ def main():
                 client.wait(expected)
             check(name)
         leaked = []
+        with Peer(good, ctx) as peer, Client(lib, peer.port, ca) as client:
+            for _ in range(3):
+                assert client.submit() == 0
+                client.wait()
+            client.options.ca_file = os.fsencode(work/'other.pem')
+            assert client.configure() == 0
+            assert client.submit() == 0
+            client.wait(1011)
+            client.options.ca_file = os.fsencode(ca)
+            client.options.server_name = b'wrong.invalid'
+            assert client.configure() == 0
+            assert client.submit() == 0
+            client.wait(1011)
+            client.options.server_name = b'localhost'
+            assert client.configure() == 0
+            assert client.submit() == 0
+            client.wait()
+        check('TLS context reuse and CA/hostname reconfiguration fail closed')
         def plaintext(conn): leaked.append(conn.recv(8192)); conn.sendall(b'not TLS\n')
         with Peer(plaintext) as peer, Client(lib, peer.port, ca) as client:
             assert client.submit() == 0
@@ -404,7 +429,7 @@ def main():
             if not oversized: assert output == b'hello' and len(synced) == 1
             check(f'custom short writes/sync/counts {sync_result}/{oversized}')
         if args.server:
-            with services(args.server.resolve(), work) as (plain, secure, root):
+            with services(args.server.resolve(), work, args.server_kind) as (plain, secure, root):
                 for tls, endpoint in [(False, plain), (True, secure)]:
                     with Client(lib, endpoint, ca if tls else None) as client:
                         client.options.io_timeout_ms = 5000
@@ -432,7 +457,8 @@ def main():
                         client.wait(2008)
                     check('real server authentication/early upload rejection TLS=' + str(tls))
     result = {'passed': len(passed), 'cases': passed,
-              'library': str(args.library), 'real_server': bool(args.server)}
+              'library': str(args.library), 'real_server': bool(args.server),
+              'server_kind': args.server_kind}
     if args.output: args.output.write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result), flush=True)
 

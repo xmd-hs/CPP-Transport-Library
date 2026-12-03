@@ -40,6 +40,7 @@ public:
     bool isWriting() const;
     bool isReading() const { return reading_; }
     bool isSendingFile() const { return sendFileRemaining_ > 0; }
+    uint64_t fileBytesSent() const { return fileBytesSent_; } // reactor thread only
     // Access on the connection's loop thread, like outputBufferBytes().
     std::chrono::steady_clock::time_point lastFileWriteTime() const { return lastFileWriteTime_; }
     size_t outputBufferBytes() const { return outputBuffer_.readableBytes(); }
@@ -142,6 +143,7 @@ private:
     std::shared_ptr<FileOwner> sendFileOwner_;
     off_t sendFileOffset_;
     size_t sendFileRemaining_;
+    uint64_t fileBytesSent_ = 0;
     std::chrono::steady_clock::time_point lastFileWriteTime_;
     bool writeCompleteScheduled_; // 合并 writeComplete，避免推流时回调风暴
 

@@ -1,0 +1,51 @@
+{
+  "label": "bounded-reactor",
+  "mode": "download",
+  "clients": 32,
+  "size_mib": 8,
+  "waves": 5,
+  "sha256": "PASS",
+  "stat_failures": 0,
+  "stat_samples": 18,
+  "stat_p50_ms": 20.994821000016373,
+  "stat_p95_ms": 36.75898100001973,
+  "stat_p99_ms": 36.75898100001973,
+  "records": [
+    {
+      "wave": 0,
+      "seconds": 0.14023624999998674,
+      "mib_per_second": 1825.4909126564937,
+      "max_client_seconds": 0.07852161299999239
+    },
+    {
+      "wave": 1,
+      "seconds": 0.12212217100000089,
+      "mib_per_second": 2096.261456079078,
+      "max_client_seconds": 0.08019548000001464
+    },
+    {
+      "wave": 2,
+      "seconds": 0.1523461120000036,
+      "mib_per_second": 1680.3842030441444,
+      "max_client_seconds": 0.08773032799999214
+    },
+    {
+      "wave": 3,
+      "seconds": 0.14787666099999797,
+      "mib_per_second": 1731.1724397131438,
+      "max_client_seconds": 0.09141946300002246
+    },
+    {
+      "wave": 4,
+      "seconds": 0.14444910800000343,
+      "mib_per_second": 1772.2504731562199,
+      "max_client_seconds": 0.09274515900000324
+    }
+  ],
+  "disk_capacity_rejections": 0,
+  "tls": true,
+  "work_dir": "/tmp",
+  "disk_workers": "2",
+  "latency_scope": "only probes completed during transfer waves; process and handshake included",
+  "conditions": "local test, SYNC, process startup included; no production capacity claim"
+}

@@ -39,6 +39,22 @@ uint32_t crcUpdateRaw(uint32_t crc, const void *data, size_t len)
     return crc;
 }
 
+bool validClientTaskId(const std::string &id)
+{
+    if (id.size() > kMaxClientTaskIdLen || id.find('\0') != std::string::npos)
+    {
+        return false;
+    }
+    for (unsigned char c : id)
+    {
+        if (c < 0x20 || c > 0x7e)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 uint32_t crc32Append(uint32_t crc, const void *data, size_t len)
@@ -53,25 +69,40 @@ uint32_t crc32(const void *data, size_t len)
     return crcUpdateRaw(0xFFFFFFFFu, data, len) ^ 0xFFFFFFFFu;
 }
 
-std::string encodeExtra(const std::string &token, const std::string &path)
+std::string encodeExtra(const std::string &token,
+                        const std::string &path,
+                        const std::string &clientTaskId)
 {
-    if (token.empty())
+    const bool useClientId = !clientTaskId.empty() && validClientTaskId(clientTaskId);
+    if (token.empty() && !useClientId)
     {
         return path;
     }
     std::string out;
-    out.reserve(token.size() + 1 + path.size());
+    out.reserve(token.size() + 1 + path.size() + (useClientId ? 1 + clientTaskId.size() : 0));
     out.append(token);
     out.push_back('\0');
     out.append(path);
+    if (useClientId)
+    {
+        out.push_back('\0');
+        out.append(clientTaskId);
+    }
     return out;
 }
 
-bool decodeExtra(const std::string &extra, std::string *token, std::string *path)
+bool decodeExtra(const std::string &extra,
+                 std::string *token,
+                 std::string *path,
+                 std::string *clientTaskId)
 {
     if (!token || !path)
     {
         return false;
+    }
+    if (clientTaskId)
+    {
+        clientTaskId->clear();
     }
     const auto pos = extra.find('\0');
     if (pos == std::string::npos)
@@ -85,7 +116,70 @@ bool decodeExtra(const std::string &extra, std::string *token, std::string *path
         return false;
     }
     *token = extra.substr(0, pos);
-    *path = extra.substr(pos + 1);
+    const auto rest = extra.substr(pos + 1);
+    const auto pos2 = rest.find('\0');
+    if (pos2 == std::string::npos)
+    {
+        *path = rest;
+        return true;
+    }
+    *path = rest.substr(0, pos2);
+    const std::string id = rest.substr(pos2 + 1);
+    if (!validClientTaskId(id))
+    {
+        return false;
+    }
+    if (clientTaskId)
+    {
+        *clientTaskId = id;
+    }
+    return true;
+}
+
+std::string encodeTaskAnnounce(const std::string &path, const std::string &serverTaskId)
+{
+    if (serverTaskId.empty())
+    {
+        return path;
+    }
+    if (!validClientTaskId(serverTaskId))
+    {
+        return path;
+    }
+    std::string out;
+    out.reserve(path.size() + 1 + serverTaskId.size());
+    out.append(path);
+    out.push_back('\0');
+    out.append(serverTaskId);
+    return out;
+}
+
+bool decodeTaskAnnounce(const std::string &extra, std::string *path, std::string *serverTaskId)
+{
+    if (!path)
+    {
+        return false;
+    }
+    if (serverTaskId)
+    {
+        serverTaskId->clear();
+    }
+    const auto pos = extra.find('\0');
+    if (pos == std::string::npos)
+    {
+        *path = extra;
+        return true;
+    }
+    *path = extra.substr(0, pos);
+    const std::string id = extra.substr(pos + 1);
+    if (!validClientTaskId(id))
+    {
+        return false;
+    }
+    if (serverTaskId)
+    {
+        *serverTaskId = id;
+    }
     return true;
 }
 

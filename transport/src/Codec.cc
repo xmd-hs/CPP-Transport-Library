@@ -52,7 +52,7 @@ DecodeStatus Codec::tryDecode(Buffer *buf, DecodedFrame *out)
     {
         return DecodeStatus::kError;
     }
-    if (header.headerExtra > protocol::kMaxPathLen + protocol::kMaxTokenLen + 1)
+    if (header.headerExtra > protocol::kMaxExtraLen)
     {
         return DecodeStatus::kError;
     }
@@ -98,7 +98,7 @@ DecodeStatus Codec::tryDecode(Buffer *buf, DecodedFrame *out)
         buf->retrieve(inFrameBody);
     }
 
-    if (!protocol::decodeExtra(out->extra, &out->token, &out->path))
+    if (!protocol::decodeExtra(out->extra, &out->token, &out->path, &out->clientTaskId))
     {
         return DecodeStatus::kError;
     }
