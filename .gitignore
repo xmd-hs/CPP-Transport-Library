@@ -36,3 +36,13 @@ __pycache__/
 /example/test_async_socket
 /example/test_tls_budget
 /example/test_tls_relay
+
+# Local validation, demonstrations and generated reports are not distributed.
+/example/
+/scripts/
+/benchmarks/
+/docs/
+/PERFORMANCE.md
+/transport/sdk/tests/
+/transport/sdk/sample/
+/transport/server_sdk/consumer/

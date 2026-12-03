@@ -10,6 +10,8 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/include/"
     "${PROJECT_SOURCE_DIR}/transport/middleware/include/"
     "${PROJECT_SOURCE_DIR}/transport/p2p/include/"
     DESTINATION include/cldt/server FILES_MATCHING PATTERN "*.h")
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/transport/async/"
+    DESTINATION include/cldt/server/async FILES_MATCHING PATTERN "*.h")
 # Keep the selected pool package alongside the installed server SDK.
 get_filename_component(XMD_MEMORY_POOL_VARIANT "${XMD_MEMORY_POOL_PACKAGE_DIR}" NAME)
 set(XMD_MEMORY_POOL_VARIANT "${XMD_MEMORY_POOL_VARIANT}" CACHE INTERNAL "Selected xmdMemoryPool package variant" FORCE)
@@ -24,8 +26,6 @@ write_basic_package_version_file("${PROJECT_BINARY_DIR}/cldt_server_sdkConfigVer
 install(FILES "${PROJECT_BINARY_DIR}/cldt_server_sdkConfig.cmake"
     "${PROJECT_BINARY_DIR}/cldt_server_sdkConfigVersion.cmake"
     DESTINATION lib/cmake/cldt_server_sdk)
-install(DIRECTORY "${PROJECT_SOURCE_DIR}/transport/server_sdk/consumer/"
-    DESTINATION examples/server)
 install(FILES "${PROJECT_SOURCE_DIR}/transport/server_sdk/README.md" DESTINATION share/doc/cldt_server_sdk)
 install(FILES "${PROJECT_SOURCE_DIR}/transport/middleware/STORAGE.md"
     "${PROJECT_SOURCE_DIR}/transport/middleware/CLUSTER.md"

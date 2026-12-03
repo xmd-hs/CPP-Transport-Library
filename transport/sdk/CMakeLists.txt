@@ -96,9 +96,6 @@ if(CLDT_SDK_INSTALL)
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
     install(FILES include/cldt_client_sdk.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     install(FILES README.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
-    install(FILES tests/binary_consumer/CMakeLists.txt
-        tests/binary_consumer/main.c tests/binary_consumer/README.md
-        DESTINATION examples/binary_consumer)
     set(CLDT_SDK_CMAKE_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/cldt_client_sdk")
     configure_package_config_file(cmake/cldt_client_sdkConfig.cmake.in
         "${CMAKE_CURRENT_BINARY_DIR}/cldt_client_sdkConfig.cmake"
@@ -153,25 +150,4 @@ if(CLDT_SDK_BUILD_TASK_ADMIN)
     if(WIN32)
         target_link_libraries(cldt_task_admin PUBLIC ws2_32)
     endif()
-endif()
-
-option(CLDT_SDK_BUILD_EXAMPLE "Build the SDK command-line integration sample" OFF)
-if(CLDT_SDK_BUILD_EXAMPLE)
-    add_executable(cldt_sdk_sample sample/cldt_sdk_sample.cc)
-    target_link_libraries(cldt_sdk_sample PRIVATE cldt::client_sdk)
-
-    add_executable(cldt_sdk_memory_io_sample sample/cldt_sdk_memory_io_sample.cc)
-    target_link_libraries(cldt_sdk_memory_io_sample PRIVATE cldt::client_sdk)
-endif()
-
-option(CLDT_SDK_BUILD_TESTS "Run adversarial C ABI/TLS tests (requires shared SDK, Python, openssl CLI)" OFF)
-if(CLDT_SDK_BUILD_TESTS)
-    if(NOT CLDT_SDK_BUILD_SHARED OR NOT CLDT_SDK_ENABLE_TLS)
-        message(FATAL_ERROR "Security tests require CLDT_SDK_BUILD_SHARED=ON and CLDT_SDK_ENABLE_TLS=ON")
-    endif()
-    include(CTest)
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
-    add_test(NAME sdk_security COMMAND ${Python3_EXECUTABLE}
-        ${CMAKE_CURRENT_SOURCE_DIR}/tests/security_regression.py
-        --library $<TARGET_FILE:cldt_client_sdk>)
 endif()

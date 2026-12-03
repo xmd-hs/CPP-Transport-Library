@@ -47,7 +47,7 @@ target_link_libraries(my_client PRIVATE cldt::client_sdk)
 
 静态目标传递 C++、线程、OpenSSL 和 Windows ws2_32 链接依赖。动态库需部署 OpenSSL 运行库，依赖不自动打入 SDK 安装包；应用负责许可证、版本与安全更新。Windows 手工链接 DLL 需定义 `CLDT_SDK_SHARED`，不能定义 `CLDT_SDK_BUILD`。
 
-每个平台/架构需分别构建。Windows 匹配 MSVC 运行库；Android 使用 NDK toolchain，提供该 ABI 的 OpenSSL 安装前缀，统一 libc++ 策略；iOS 需要 macOS/Xcode 和对应 OpenSSL。`tests/binary_consumer` 只依赖安装包和公开 C 头文件。旧 0.1.0 包不包含本次安全功能，须重新生成 0.2.0。
+每个平台/架构需分别构建。Windows 匹配 MSVC 运行库；Android 使用 NDK toolchain，提供该 ABI 的 OpenSSL 安装前缀，统一 libc++ 策略；iOS 需要 macOS/Xcode 和对应 OpenSSL。使用方只需安装包和公开 C 头文件。旧 0.1.0 包不包含本次安全功能，须重新生成 0.2.0。
 
 可显式 `-DCLDT_SDK_ENABLE_TLS=OFF` 构建无 OpenSSL 依赖版本，但启用 TLS 返回 NOT_SUPPORTED，绝不静默退回明文。
 
@@ -94,18 +94,8 @@ Android URI/iOS文档句柄用 cldt_file_io 接入，应用负责授权、生命
 
 ## 验证与性能
 
-```sh
-cmake -S transport/sdk -B build/sdk-test -DCLDT_SDK_BUILD_SHARED=ON -DCLDT_SDK_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build/sdk-test --parallel
-ctest --test-dir build/sdk-test --output-on-failure
-python3 transport/sdk/tests/security_regression.py --library /path/libcldt_client_sdk.so --server /path/cloud_disk_server
-```
+开发测试与演示工具不随运行源码分发。最新开发验证数据见根 README；Windows TLS 和移动端实机仍需在目标环境验收，不能以 Linux 结果替代。
 
-回归依赖 Python/openssl 命令，真实服务端集成另需 stunnel。WSL 镜像网络若回环不可达，可设置 `CLDT_TEST_HOST=<本机Linux网卡IP>`；测试只监听该地址，生成临时证书，不写入系统信任库。
+明文 Linux/Android 上传保留 sendfile；TLS 使用加密缓冲，默认每实例 256 KiB，可用 CLDT_SDK_IO_BUFFER_SIZE 配置。
 
-本轮 Linux/WSL TLS和明文的真实往返、异常协议、自定义I/O、超时/取消及证书回归见 `benchmarks/sdk-security-regression.json`。Windows x64 和 Android arm64/API24 当前验证的是TLS-off构建；Windows OpenSSL下载受阻，尚未完成Windows TLS运行验证；iOS无Xcode，未验证。不能用本轮结果替代移动设备测试或独立安全审计。
-
-明文Linux/Android原生上传保留sendfile；TLS走加密缓冲路径，默认每实例256KiB，可配置 CLDT_SDK_IO_BUFFER_SIZE，CLDT_SDK_ENABLE_SENDFILE=OFF用于对照。
-
-`tests/security_benchmark.py`用相同SDK、相同SYNC完成语义交错测明文/TLS，CPU包含客户端、后端及stunnel。结果和条件见 `benchmarks/sdk-security-performance.md`；本机内存盘不代表实际磁盘/公网/手机性能。历史 sdk-split-performance.md 的旧SDK下载不等待fsync，不能与本轮直接比较。
-构建支持 `-DCLDT_MODERN_CPP=AUTO|ON|OFF` 与 `-DCLDT_COROUTINE_BACKEND=AUTO|ON|OFF`：探测后选择 C++20/17/14。对外 C API 不变。服务端存储续体在 `transport/async/coroutine/` 与 `transport/async/thread/` 分目录实现；客户端 SDK 仍用现有线程模型，详见仓库 `docs/cpp-feature-modes.md`。
+构建支持 CLDT_MODERN_CPP 与 CLDT_COROUTINE_BACKEND 的 AUTO/ON/OFF 模式。对外 C API 不变；客户端 SDK 保留线程模型。

@@ -25,8 +25,8 @@ openssl req -x509 -newkey rsa:2048 -keyout key.pem -out cert.pem -days 365 -node
 
 ```bash
 # 节点 A / B 使用不同 conf（不同 port、node_id、advertise_*）
-./example/cldt_middleware conf/node-a.conf
-./example/cldt_middleware conf/node-b.conf
+./build/bin/cldt_middleware conf/node-a.conf
+./build/bin/cldt_middleware conf/node-b.conf
 
 curl 'http://127.0.0.1:9100/owner?path=docs/a.bin'
 # 返回 owner 的 data_ip/data_port；SDK 连该数据端口即可

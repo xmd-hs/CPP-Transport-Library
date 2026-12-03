@@ -1,207 +1,142 @@
-# muduo-core
+# CLDT C++ Transport Library
 
-基于 muduo 的 Linux C++ 网络核心，面向后续传输库 / 下载库底座。
+CLDT 是提供二进制 SDK 和独立中间件的 C++ 文件传输库。应用可以嵌入客户端或服务端 SDK，也可以部署中间件，通过 CLDT 协议上传、下载和管理传输任务。
 
-- Reactor：`epoll` + One Loop Per Thread
-- 堆分配：接入 [xmdMemoryPool 2.0.0](https://github.com/xmd-hs/xmdMemoryPool/releases/tag/v2.0.0)
-- 传输向优化：发送背压、`writeComplete` 合并、大缓冲推流、accept 快排空
+仓库保留运行所需源码、公开头文件、CMake、依赖和部署配置。测试、演示、压测脚本及历史报告不随当前源码树分发；下述数据保留开发验证结果。
 
-当前产出静态库 `libmuduo_core.a`（内存池静态包使用 local-exec TLS，不能链进 `.so`）。
+## 使用方式
 
-## 依赖
+| 制品 | 用途 | 平台与接口 |
+|---|---|---|
+| Client SDK | 集成到已有客户端，连接 CLDT 服务端 | 公开 C ABI，静态或动态链接；Linux、Windows、Android、iOS 平台代码 |
+| Server SDK | 嵌入已有服务端进程 | Linux C++，`cldt::server` |
+| Middleware | 独立部署文件传输与任务服务 | Linux 进程 `cldt_middleware` |
 
-| 项 | 要求 |
-|---|---|
-| 系统 | 服务端核心：Linux x86_64（推荐 WSL2 / 原生 Linux） |
-| 编译器 | 服务端核心：GCC，C++14 或更新 |
-| 构建 | CMake ≥ 3.5 |
-| 第三方 | `third_party/` 下 Linux GNU / Windows MSVC 的 xmdMemoryPool 2.0.0 二进制包 |
+三者可独立交付。Client SDK 不包含服务端；中间件不要求调用方链接本仓库 SDK。配合使用时文件走 CLDT 数据端口，任务查询和取消走 HTTP 管理端口。
 
-内存池预编译包来自上游 [v2.0.0 Release](https://github.com/xmd-hs/xmdMemoryPool/releases/tag/v2.0.0)，包含 Linux GNU 和 Windows MSVC 的 shared/static 四种变体。CMake 按平台选择 static 包；校验值见 `third_party/SHA256SUMS-2.0.0.txt`。
+跨平台源码支持不等于全部平台已通过实机验收。服务端依赖 Linux epoll；Windows 内存池包不会使服务端自动支持 Windows。Android/iOS TLS 构建需要对应平台 OpenSSL；iOS 需要 macOS/Xcode。
 
-## 构建
+## 主要能力
 
-> 若工程目录名含 `]`（本仓库默认如此），CMake 会把 `]` 当成列表语法，请在无 `]` 的路径下构建，例如先拷到 `~/chuanshuku_src` 再 cmake。
+- **传输**：上传、下载、Stat、前缀续传、连接复用和并行分段下载。
+- **可靠写入**：私有暂存文件、同步落盘与原子替换；发布前失败保留旧版本，同路径上传互斥。
+- **安全**：OpenSSL TLS、SDK 证书与主机名校验、token 鉴权、路径校验和根目录隔离。
+- **背压**：有界磁盘队列、TLS 会话与应用缓冲预算；连接数、上传大小与空闲超时策略。
+- **任务中心**：`task_id`、进度/结果查询、取消、分页与历史保留，独立管理凭证。
+- **集群**：可选 Redis 注册与路径归属、SHA-256 副本校验、版本 CAS、补副本/迁移和故障接管。
+- **运行观测**：`/health`、`/metrics`、`/status`；SIGTERM/SIGINT 排空连接。
+
+复制需要显式配置。接管以实际可用的已提交副本为前提，Redis 的持久化和高可用需单独部署。
+
+## 构建与运行
+
+服务端推荐 Linux x86-64 / WSL2、GCC、CMake 3.16+ 和 OpenSSL 开发包。最低 C++14，现代模式支持 C++17/C++20。
 
 ```bash
+sudo apt-get install build-essential cmake libssl-dev
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
-ctest --test-dir build --output-on-failure
+./build/bin/cldt_middleware conf/cldt-middleware.conf.example
 ```
 
-产物：
-
-- `lib/libmuduo_core.a`
-- `lib/libtransport.a`（云盘上传/下载传输库）
-- `example/testserver`
-- `example/bench_alloc`
-- `example/bench_download`
-- `example/cloud_disk_server`
-- `example/cloud_disk_client`
-- `example/cldt_middleware`（传输中间件进程：CLDT 数据面 + HTTP 状态面）
-- `example/p2p_seed` / `example/p2p_leech`（P2P DHT）
-
-## 目录
-
-```text
-muduo-core/
-├── include/          # 网络库头文件（含 TcpClient / Connector）
-├── src/              # 网络库实现
-├── transport/        # 云盘上传/下载传输库 + middleware
-├── example/          # 回显、压测、云盘/中间件示例
-├── conf/             # 中间件示例配置
-├── third_party/      # xmdMemoryPool 2.0.0 静态 SDK
-└── lib/              # 构建输出
-```
-
-核心类型：`EventLoop` / `Channel` / `EPollPoller` / `TcpServer` / `TcpClient` / `TcpConnection` / `Buffer` / `EventLoopThreadPool`。
-
-传输库类型：`transport::FileTransferServer` / `FileTransferClient` / `TransferSession` / `Codec`（协议魔数 `CLDT`，version=2）。
-
-中间件：`transport::middleware::MiddlewareService`（独立进程 `cldt_middleware`，数据面兼容现有 SDK；状态面提供 `/health` `/metrics` `/status` 与任务中心 `/tasks`；可选进程内 TLS 与 Redis 多节点）。详见 `transport/middleware/README.md`、`CLUSTER.md`。
-
-**SDK 与中间件互不依赖**：只嵌 `cldt_client_sdk` 时可对接任意 CLDT 服务端；只部署中间件时可用旧 SDK/自研客户端。配合使用时传文件仍走数据端口，任务查询走可选 HTTP（见 `transport/sdk/README.md`、`TASKS.md`）。
-
-任务中心：每次上传/下载自动生成 `task_id`，通过 `GET /tasks`、`GET /tasks/{task_id}` 查询进度/结果，通过 `POST /tasks/{task_id}/cancel` 取消。配置独立 `task_api_token` 启用管理访问；可接 Redis 做元数据持久化与跨节点查询/转发取消。接口见 [TASKS.md](transport/middleware/TASKS.md)，集群见 [CLUSTER.md](transport/middleware/CLUSTER.md)。
-
-服务端上传默认使用临时文件与原子替换，发布前失败保留旧版本；复制集群可配置 `cluster_replicas=2..8`，提供 SHA-256 校验副本、版本 CAS、防旧节点覆盖、后台补副本/迁移和按实际副本位置故障接管。启用配置、旧文件导入、Redis 持久性及容量边界见 [STORAGE.md](transport/middleware/STORAGE.md)。
-
-SDK 与中间件独立交付、通过 CLDT 协议配合：业务应用可链接 SDK 二进制后连接中间件，也可自行实现协议；SDK 仍可连接原 CLDT 服务端。HTTP 状态端不是文件传输 API。SDK 包不包含服务端；中间件包不要求调用方编译 SDK。
-
-服务端嵌入现在提供 Linux C++ Server SDK 安装包：`find_package(cldt_server_sdk 0.2 CONFIG REQUIRED)`，链接 `cldt::server`。`bash scripts/package_server_sdk.sh` 生成带头文件、预编译库、依赖和独立接入示例的包；限制与线程约定见 `transport/server_sdk/README.md`。Client SDK、Server SDK 和独立中间件分别面向客户端嵌入、Linux服务端嵌入、进程部署。
-
-中间件独立 Linux 包：`bash scripts/package_middleware.sh`。生产鉴权配置、systemd、TLS 代理及 30 秒停机排空说明见 `transport/middleware/README.md`。同条件 SDK/中间件性能与验证结果见 `benchmarks/middleware-validation.md`。
-
-本轮增强：
-
-- 网络库：`TimerQueue`（`runAfter` / `runEvery`）、`TcpConnection::setContext`、`Connector` 指数退避重试
-- 传输库：控制帧 CRC32、可选 token 鉴权、路径规范化 + root 防穿越、空闲超时、连接复用、`Stat` + 多分片并行下载
-- 单测：`example/test_codec`（半包 / 坏魔数 / 坏校验和 / 路径）
-
-## 内存池怎么用
-
-业务侧堆对象与容器走 `include/XmdMemory.h`：
-
-- `makePoolUnique` / `makePoolShared`
-- `PoolVector` / `PoolString` / `PoolUnorderedMap`
-- `Buffer`、连接对象、跨线程 `send` 拷贝等热点路径已接入
-
-池内部元数据仍使用系统 `operator new`，因此**不能**全局替换 `new/delete`，否则会递归。
-
-## 性能验证
-
-当前依赖已升级为 xmdMemoryPool 2.0.0。下述吞吐与 CPU 对比来自升级前的 KamaMemoryPool 1.0.0，不作为 2.0.0 的性能结果；升级验证见 PERFORMANCE.md。
-
-
-最新续优化将 sendfile 描述符持有对象和引用控制块从两次系统堆分配合并为一次 xmdMemoryPool 池分配，补充接收回调与磁盘队列/关闭竞态回归测试；七项 CTest 与传输集成测试通过。这次未证明整体吞吐继续提升，完整五轮结果及撤回的调参实验见性能报告。
-
-保留 xmdMemoryPool 内存池的应用适配优化、最新五轮传输前后对比，以及历史分配器 A/B 诊断详见 [PERFORMANCE.md](PERFORMANCE.md)。本轮调整池缓冲区的初始化与大小类别、复用回调批次容量，并保留 TCP 自动调优；不要把分配微基准加速比等同于文件传输加速比。
-
-传输热路径已减少以下开销：空闲检测使用单调时钟记录活动时间，仅在定时器到期后重新安排检查；控制帧 CRC 校验直接读取接收缓冲区，避免 extra 字段的临时字符串；CRC 表通过 C++ 静态初始化保证多线程首次调用安全；示例客户端的中间进度每 100ms 最多刷新一次，保留最终进度。
-
-基准工具使用独立临时目录，自动启动/清理服务器，支持并发上传和下载，并对每个结果验证 SHA-256：
+本地配置默认监听 `127.0.0.1:9000` 数据端口和 `127.0.0.1:9100` 管理端口，关闭鉴权和 TLS。正式部署使用 `deploy/middleware.conf`，设置强 `auth_token`、`require_auth=1`、TLS 证书和私钥。管理端口限制在回环或受控网络，任务 API 使用独立 `task_api_token`。
 
 ```bash
-python3 scripts/bench_transfer.py --size-mib 64 --clients 1
-python3 scripts/bench_transfer.py --size-mib 64 --clients 4
-# 可用 --bin-dir /path/to/example 比较不同构建；默认端口 19390，可用 --port 修改。
-# 在独立 Linux 目录中重新编译、跑 CTest 和上述两组基准（构建目录保留供检查）：
-bash scripts/validate-local.sh
+curl http://127.0.0.1:9100/health
+curl http://127.0.0.1:9100/status
+curl http://127.0.0.1:9100/metrics
+cmake --install build --prefix "$PWD/install"
 ```
 
-2026-11-09，同一 WSL Linux 接口地址、Release、内存池开启，五轮交替测试中位数如下。单连接 512 MiB，4 连接各 128 MiB，使用 `/dev/shm`，全部 SHA-256 通过。
+安装后的进程在 `install/bin/`，配置模板在 `install/etc/cldt/`。systemd 单元见 `deploy/cldt-middleware.service`，默认按 `/usr/local/bin/cldt_middleware` 和 `/etc/cldt/middleware.conf` 部署。
 
-| 场景 | 修改前 MiB/s | 修改后 MiB/s |
-|---|---:|---:|
-| 单连接上传 | 1970.12 | 2285.95 |
-| 单连接下载 | 1159.73 | 1423.02 |
-| 4 连接上传 | 2569.20 | 4014.55 |
-| 4 连接下载 | 4978.13 | 5737.53 |
+主要产物：`build/bin/cldt_middleware`、`lib/libmuduo_core.a`、`lib/libtransport.a`，以及 `build/transport/sdk/` 下的 Client SDK。底层库目前输出到源码目录 `lib/`；不同构建模式应顺序构建，避免同时覆盖输出。
 
-上传使用整段 sendfile，每次系统调用最多 1 MiB；上传 CPU 中位时间分别降低约 47% 和 68%。同时修复分段下载截断和持续 sendfile 活动的空闲超时判断。
+### C++14 与协程
 
-此前 `127.0.0.1` 的低吞吐与连接地址有关，不能当作环境上限或代码优化前后对比。可在 Linux 内用以下命令验证直接地址；工具默认仍为 localhost：
+默认 `AUTO` 探测编译器/标准库能力，支持时启用 C++20 协程，否则使用兼容路径。
 
 ```bash
-linux_ip=$(hostname -I | awk '{print $1}')
-python3 scripts/bench_transfer.py --host "$linux_ip" --size-mib 512 --clients 1 --work-dir /dev/shm
-python3 scripts/test_transfer.py --host "$linux_ip"
+# C++14 callback
+cmake -S . -B build14 -DCLDT_MODERN_CPP=OFF -DCLDT_COROUTINE_BACKEND=OFF
+
+# 要求 C++20 协程；工具链不满足时配置失败
+cmake -S . -B build20 -DCLDT_MODERN_CPP=ON -DCLDT_COROUTINE_BACKEND=ON
 ```
 
-计时包括客户端启动、建连、传输与 fsync，排除生成数据和校验。短样本波动较大，结果代表本机 tmpfs 工作负载，不代表磁盘或公网吞吐。原始数据与限制见性能报告。
-CTest 包含协议编解码、CRC 标准向量、路径 NUL 拒绝，以及真实 socket 上“活动延长空闲期限、超时关闭写端”的回归测试。
+两种路径均保留 Reactor 与磁盘线程池。C++20 的 TLS 握手、后端连接和双向转发由会话协程驱动；C++14 使用 callback。TLS 使用独立 EventLoop 和非阻塞 socket，不按连接创建线程。客户端 SDK 仍使用其线程模型，协程不表示整个项目无线程，也不保证吞吐更高。
 
-## 传输向改动摘要
-
-- `writeComplete` 合并调度，避免推流时回调风暴
-- `Buffer::writeFd` 写到 `EAGAIN`；扩容按倍增
-- 连接保留 Linux TCP 缓冲区自动调优，不再强制锁定 4MiB
-- `accept` 先排空 listen 队列再装配连接；`listen` backlog = 1024
-- `TcpConnection` 提供 `outputBufferBytes()` / `isWriting()` 便于背压
-
-## 示例
-
-回显服务：
+### 独立客户端 SDK
 
 ```bash
-./example/testserver
-# 默认监听 8080
+cmake -S transport/sdk -B build-sdk -DCMAKE_BUILD_TYPE=Release
+cmake --build build-sdk --parallel
+cmake --install build-sdk --prefix "$PWD/client-sdk"
 ```
 
-分配微基准：
+默认静态库且启用 TLS。动态库添加 `-DCLDT_SDK_BUILD_SHARED=ON`；不含 TLS 的包添加 `-DCLDT_SDK_ENABLE_TLS=OFF`。使用方设置 `CMAKE_PREFIX_PATH` 指向安装目录，调用 `find_package(cldt_client_sdk CONFIG REQUIRED)` 并链接 `cldt::client_sdk`，无需编译实现源码。
 
-```bash
-./example/bench_alloc
-```
+Linux Server SDK 随根项目安装，使用 `find_package(cldt_server_sdk CONFIG REQUIRED)` 和 `cldt::server`。线程与接口约定见 [Server SDK](transport/server_sdk/README.md)。
 
-单向下载推流压测（可传端口、IO 线程数）：
+### 内存池依赖
 
-```bash
-./example/bench_download [port] [ioThreads]
-```
+内嵌 [xmdMemoryPool v2.0.0](https://github.com/xmd-hs/xmdMemoryPool/releases/tag/v2.0.0) 于 2026-12-03 刷新的 Linux GNU / Windows MSVC shared、static 四种包。上游源提交 `6b6de7598c8a7d2e932a4438394373d529005a73`，校验值见 [SHA256SUMS](third_party/SHA256SUMS-2.0.0.txt)。
 
-在本机 WSL2 上（4 个 IO 线程）近期结果：1～64 连接场景全部传完；多连接合计吞吐大约 50 MiB/s，这是历史 localhost 路径结果，不能视为环境回环上限。WSL 瞬时并发 `connect` 可能直接 `ECONNREFUSED`，压测客户端已做短重试。
+默认静态链接；在新构建目录添加 `-DXMD_MEMORY_POOL_SHARED=ON` 选择动态包，运行时需能找到对应 SO/DLL。`-DMUDUO_USE_MEMORY_POOL=OFF` 关闭核心对象/容器的池适配。独立客户端 SDK 不依赖该池。
 
-云盘传输（上传/下载/续传/鉴权/并行下载）：
+## 最新测试记录
 
-```bash
-./example/test_codec
-./example/cloud_disk_server 9000 ./cloud_root 2 mytoken
-# 另开终端
-./example/cloud_disk_client upload    127.0.0.1 9000 ./local.bin docs/a.bin 0 mytoken
-./example/cloud_disk_client download  127.0.0.1 9000 docs/a.bin ./out.bin 0 0 mytoken
-./example/cloud_disk_client pdownload 127.0.0.1 9000 docs/a.bin ./out2.bin 4 mytoken
-```
+日期：**2026-12-03**。源码精简前的开发验证结果：
 
-上传并发较高时，可在服务端启动环境设置 `MUDUO_DISK_IO_WORKERS=4` 调整异步磁盘写入线程数（默认 2，范围 1～16）。WSL 4 路上传测试中，4 worker 比 2 worker 吞吐更高；真实磁盘收益较小且 CPU 用量会上升，请按实际磁盘和并发负载测量后再调整。客户端可单独设置 worker 数。
+| 项目 | 结果与范围 |
+|---|---|
+| C++20 全量 CTest | **20/20 通过**，约 88 秒，含新增双向背压回归 |
+| TLS 双向背压 | 单连接同时传输各 8 MiB，socket 缓冲限制为 32 KiB；修复后连续 5 次通过，约 2.6–3.1 秒，长度与 SHA-256 一致 |
+| C++14 callback | 较早一轮全量 **19/19 通过**，未包含随后新增的双向用例 |
+| ASan / UBSan | 较早 C++20 全量 **18/18 通过**，排除故障注入 recovery；最后双向修复未做 sanitizer 重测 |
+| 文件可靠性 | 写入/同步错误、短写、连接中断、上传超时与进程重启回归通过 |
+| 集群复制 | 明文/TLS 副本、校验、版本冲突、修复、迁移与节点故障接管回归通过 |
 
-异步磁盘队列设有硬上限：未完成写入最多 64 MiB、最多 1024 个操作。达到上限时暂停接收并保留未提交的数据，通过完成通知和定时重试恢复。该上限不包含连接缓冲区和分配器保留内存，不能视为进程内存上限。事件循环关闭时会等待已登记的磁盘操作结束，再丢弃尚未执行的完成回调，避免后台线程访问已关闭的事件循环资源。
+本次精简后另从 Git 暂存内容导出干净源码树，验证完整构建、安装、独立 Client SDK 构建/安装及外部 Server SDK 消费编译均成功。安装后的中间件以 8 个 SDK TLS 客户端各上传/下载 8 MiB，全部 SHA-256 校验通过；48 个空闲 TLS 会话前后线程数保持 6。本次未重新执行已经移出源码树的全量 CTest。
 
-产物另含 `example/test_codec`。
+### TLS 并发数据
 
-### P2P DHT（Kademlia + TCP piece）
+以下在双向 readiness 修复后的 `c1f31bc` 源码上重新采样。环境：WSL Ubuntu、GCC 15.2、OpenSSL 3.5.5、20 个可见逻辑 CPU、Release C++20、更新后的内存池静态包。本机接口 `192.168.80.211`，2 个数据 I/O 线程和 1 个 TLS reactor；按并发量提高连接/会话/预算上限。
 
-私有 Kademlia DHT（UDP：`ping` / `find_node` / `get_peers` / `announce_peer`）+ TCP piece 协议（魔数 `CLPP`）。**不兼容**公网 BitTorrent DHT。云盘 C/S 路径保持不变。
+每个客户端先上传再下载一个文件，校验证书与 SHA-256。吞吐为上传/下载合计字节除以整轮墙钟时间；每行是单次样本，非重复中位数。
 
-每节点监听 `udpPort`（发现）与 `tcpPort`（分片）。节点会自动探测宣告用 IPv4（可用环境变量 `P2P_ADVERTISE_IP` 覆盖）。部分 WSL 网络模式下 `127.0.0.1` UDP 不可用，示例默认走探测到的局域网地址。
+| 并发 | 每文件 MiB | 合计 MiB/s | P50 ms | P95 ms | P99 ms | 峰值 RSS KiB | 采样 CPU 秒 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 32 | 8 | 451.6 | 520 | 573 | 581 | 24,112 | 1.89 |
+| 64 | 8 | 387.7 | 1,245 | 1,302 | 1,318 | 33,328 | 4.31 |
+| 128 | 8 | 293.3 | 3,294 | 3,449 | 3,485 | 47,904 | 11.78 |
+| 256 | 4 | 257.5 | 3,709 | 4,052 | 4,090 | 94,304 | 12.76 |
 
-```bash
-# 终端1：种子（生成 .meta 并做种）
-./example/p2p_seed ./data.bin ./data.meta 17001 18001
-# 终端2：下载（bootstrap = seed 的 UDP 端口）
-./example/p2p_leech ./data.meta ./out.bin 17002 18002 17001
-cmp ./data.bin ./out.bin
+四轮文件校验全部通过，进程峰值线程数均为 **6**；每轮随后建立 48 个空闲 TLS 会话，线程数仍为 6。
 
-# 同机 1seed+2leech 及“停 seed 后纯 P2P”验收（在构建目录旁）
-python3 scripts/p2p_demo.py
-```
+数据边界：
 
-目录：`transport/p2p/`（`KademliaNode` / `TorrentMeta` / `PieceStore` / `PeerSession` / `TorrentSession`）。
+- 延迟按每次完整上传/下载计时，包含进程启动、建连与握手，不是单包 RTT。
+- RSS 包含中间件用户态 OpenSSL 分配，不包含客户端与内核 socket 缓冲。
+- CPU 秒覆盖采样区间和后续空闲会话建立，不能直接当作传输期间 CPU 利用率。
+- 256 并发文件较小，不是严格的同负载扩展性对比。
+- 本机 WSL/文件系统短样本会波动，不代表公网、实际磁盘或移动端容量。高并发吞吐下降、尾延迟上升，需要按真实负载限流。
+- 当前没有证据表明协程比 callback 更快；这些数据也不是长期生产稳定性承诺。
 
-## 参考
+## 目录与接口
 
-- 陈硕 muduo：https://github.com/chenshuo/muduo/
-- xmdMemoryPool：https://github.com/xmd-hs/xmdMemoryPool
-- 《Linux 多线程服务器编程》
-- 《Linux 高性能服务器编程》
-可选现代 C++：配置 `-DCLDT_MODERN_CPP=AUTO|ON|OFF`；配合 `-DCLDT_COROUTINE_BACKEND=AUTO|ON|OFF` 自动探测 C++20。服务端存储续体在 `transport/async/coroutine/`（协程）与 `transport/async/thread/`（回调）两套目录中分开实现。中间件 TLS 使用独立 EventLoop、`AsyncSocket` awaitable 和有界应用缓冲预算，不再每连接创建线程；TLS 会话编排仍在从回调状态机收敛到单一拥有协程，见[完成计划](docs/tls-coroutine-completion-plan.md)。
+| 路径 | 内容 |
+|---|---|
+| `include/`、`src/` | 网络核心、Reactor、连接与缓冲 |
+| `transport/include/`、`transport/src/` | 文件协议、存储与传输实现 |
+| `transport/async/` | 非阻塞 socket、协程与 callback 适配 |
+| `transport/sdk/` | 可独立构建的客户端 SDK |
+| `transport/middleware/` | 正式入口、任务、配置与集群实现 |
+| `transport/p2p/` | 私有 DHT / 分片传输组件 |
+| `cmake/` | 标准探测与 SDK 安装配置 |
+| `conf/`、`deploy/` | 运行配置和 systemd 单元 |
+| `third_party/` | 校验后的内存池二进制依赖 |
+
+接入文档：[Client SDK](transport/sdk/README.md)、[Server SDK](transport/server_sdk/README.md)、[中间件](transport/middleware/README.md)、[任务 API](transport/middleware/TASKS.md)、[TLS/集群](transport/middleware/CLUSTER.md)、[原子写入/复制](transport/middleware/STORAGE.md)。
+
+项目参考 [muduo](https://github.com/chenshuo/muduo/) 的 Reactor 设计，内存池使用 [xmdMemoryPool](https://github.com/xmd-hs/xmdMemoryPool)。

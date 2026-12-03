@@ -86,13 +86,6 @@ C++20 模式下，TLS 后端连接、socket 可读/可写等待、读写完成�
 
 ## 观测与验证
 
-状态中提供 cluster_replicas；指标提供 cldt_storage_commits、cldt_storage_repairs、cldt_storage_failures。正确性测试：
-
-```bash
-ctest --test-dir BUILD --output-on-failure
-# WSL loopback 不可达时，设置 CLDT_CONTROL_TEST_HOST 为本机接口地址
-python3 scripts/test_replication.py --server example/cldt_middleware --host 192.168.3.4
-python3 scripts/test_replication.py --server example/cldt_middleware --host 192.168.3.4 --tls
-```
+状态中提供 cluster_replicas；指标提供 cldt_storage_commits、cldt_storage_repairs、cldt_storage_failures。开发测试工具不随运行源码分发，验证结果见根 README。
 
 测试启动独立 Redis 和多个真实中间件进程，覆盖双副本 ACK、摘要错误拒绝、内部鉴权、覆盖上传中断、CAS 冲突、主节点 SIGKILL、少副本拒写、新节点补副本、旧节点回归、并发双向复制、节点加入迁移、空卷重建和 Redis 不可用。测试不模拟整机断电、真实硬盘损坏或跨机房网络。

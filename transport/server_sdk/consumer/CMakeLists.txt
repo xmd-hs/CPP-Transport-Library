@@ -1,6 +1,0 @@
-cmake_minimum_required(VERSION 3.16)
-project(server_consumer LANGUAGES CXX)
-find_package(cldt_server_sdk 0.2 CONFIG REQUIRED)
-add_executable(embedded_server main.cc)
-target_compile_features(embedded_server PRIVATE cxx_std_14)
-target_link_libraries(embedded_server PRIVATE cldt::server Threads::Threads)

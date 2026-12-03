@@ -2,7 +2,6 @@
 cmake_minimum_required(VERSION 3.16)
 project(muduo-core) #锁定项目的工作目录
 
-include(CTest)
 option(MUDUO_USE_MEMORY_POOL "Use xmdMemoryPool allocators for core objects and containers" ON)
 option(XMD_MEMORY_POOL_SHARED "Link the platform shared xmdMemoryPool package" OFF)
 
@@ -42,5 +41,10 @@ set(LIBS
 add_subdirectory(src)
 add_subdirectory(transport)
 add_subdirectory(transport/sdk)
-add_subdirectory(example)
+add_executable(cldt_middleware transport/middleware/main.cc)
+target_link_libraries(cldt_middleware PRIVATE transport muduo_core ${LIBS})
+set_target_properties(cldt_middleware PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin")
+install(TARGETS cldt_middleware RUNTIME DESTINATION bin)
+install(FILES deploy/middleware.conf DESTINATION etc/cldt)
 include(cmake/ServerSdk.cmake)

@@ -8,12 +8,10 @@ Build the repository in Release, then install into a dedicated prefix:
 
 ```
 cmake --install /path/build --prefix /path/cldt-server-sdk
-cmake -S /path/cldt-server-sdk/examples/server -B /tmp/server-consumer -DCMAKE_PREFIX_PATH=/path/cldt-server-sdk
-cmake --build /tmp/server-consumer
 ```
 
 Consumers link `cldt::server`; no SDK implementation sources are compiled.
-The installed example shows EventLoop + FileTransferServer integration.
+Use EventLoop + FileTransferServer to embed a listener.
 Keep the EventLoop/server alive while callbacks and transfers are active.
 Configure policies before start. Operations/callbacks execute on reactor threads;
 avoid blocking business callbacks. Use the middleware when process lifecycle,
@@ -36,8 +34,9 @@ ownership/isolation. Uploads take nonblocking exclusive flock locks before
 truncation, downloads hold shared locks. Conflicts return Busy; existing readers
 can coexist. Locks extend through deferred writes/fsync and cooperate across
 processes using this protocol. External writers ignoring flock remain unsafe.
-Files are written directly, with no atomic publish protocol or generation token
-across separate parallel download connections.
+Server uploads use staging files and atomic publication; failure before publication
+preserves the committed version. Separate parallel download connections still
+need application-level coordination when files may change concurrently.
 
 Reactor batching is bounded by default (64 accepts and 4 MiB sendfile per callback).
 `CLDT_BOUNDED_REACTOR_BATCHES=OFF` is an A/B diagnostic option. Disk queue byte
@@ -54,4 +53,4 @@ after one second without queued/outstanding disk work, once per work burst.
 This also affects allocations in the embedding process. Other libc builds skip
 trim. Rebuild consumers using the headers and archives from the same package;
 do not mix older inline allocator headers with these binaries.
-Memory, latency, comparison and recovery evidence: benchmarks/performance-hardening.md.
+Current validation results and measurement limits are recorded in the root README.

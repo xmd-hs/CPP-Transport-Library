@@ -23,10 +23,10 @@
 
 ```bash
 # 仓库构建产物
-./example/cldt_middleware conf/cldt-middleware.conf.example
+./build/bin/cldt_middleware conf/cldt-middleware.conf.example
 
 # 与 cloud_disk_server 类似的 argv 形式
-./example/cldt_middleware 9000 ./middleware_root 2 my-token
+./build/bin/cldt_middleware 9000 ./middleware_root 2 my-token
 ```
 
 运维面自检：
@@ -53,7 +53,7 @@ TLS：配置项可开启**进程内 TLS 终结**（`tls_enable`，见 `CLUSTER.m
 
 ## 部署
 
-在 Linux 上执行 `bash scripts/package_middleware.sh`，可得到含可执行文件、配置、systemd 单元、TLS 模板与运行库清单的归档。该包依赖兼容的 Linux/glibc/libstdc++，不是万能静态可执行文件。SDK 二进制包另行打包。
+在 Linux 上执行 `cmake --install build --prefix /path/to/install` 安装中间件和依赖。该包依赖兼容的 Linux/glibc/libstdc++ 与 OpenSSL，不是通用静态可执行文件。部署模板位于 `deploy/`。
 
 建议：可执行文件装到 `/usr/local/bin`，创建 `cldt` 服务账号，将 `deploy/middleware.conf` 拷到 `/etc/cldt/middleware.conf` 并设置强 token，安装 `deploy/cldt-middleware.service`。生产模板在未配置 token 时拒绝启动。systemd 会创建 `/var/lib/cldt`；进程以降权运行。对外只暴露 TLS 入口。Status 接口默认无鉴权，应放在回环或受控运维网。
 
@@ -63,15 +63,9 @@ Status HTTP 接受带至多 8192 字节头的 GET。连接有绝对截止时间�
 
 ## 回归与性能
 
-```
-python3 scripts/test_middleware.py --server example/cldt_middleware --sdk-sample /path/cldt_sdk_sample
-python3 scripts/compare_middleware.py --sdk-sample /path/cldt_sdk_sample --host 127.0.0.1 --output benchmarks/middleware-comparison.json
-python3 transport/sdk/tests/security_regression.py --library /path/libcldt_client_sdk.so --server example/cldt_middleware --server-kind middleware
-```
-
-对比脚本在相同 SDK、鉴权、并发与 fsync 完成语义下交替测不同服务端实现；测量前有一次不计入的预热。CPU 含客户端与服务端；SHA-256 校验在计时外。本机 tmpfs 数据不能代表公网/手机/真实磁盘。上线容量评估前请在目标硬件、真实存储与 TLS 条件下复测。
+开发验证结果与测量条件见仓库根 README。测试与压测工具保留在开发环境，不随运行源码分发。上线前请在目标硬件、真实存储与 TLS 条件下验收。
 
 任务查询/取消、鉴权与保留策略见 [TASKS.md](TASKS.md)。  
 集群与进程内 TLS 见 [CLUSTER.md](CLUSTER.md)。
 
-近期内存/恢复与 rsync 对比见 `benchmarks/performance-hardening.md`。Status 含内存池 reserved / cached-page 字节；live 分配为 0 可能表示上游统计未启用。大缓冲走系统分配，glibc 空闲回收不在 reactor 线程上做。这不构成全局内存硬限额。
+Status 含内存池 reserved / cached-page 字节；live 分配为 0 可能表示上游统计未启用。大缓冲走系统分配，glibc 空闲回收不在 reactor 线程上做。这不构成全局内存硬限额。
